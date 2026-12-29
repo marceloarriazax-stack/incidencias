@@ -34,5 +34,23 @@
     "subido": false,
     "imagen": "imagenes/my8togvt-14dabb84.jpg",
     "creado": "2026-12-29T14:49:53.215Z"
+  },
+  {
+    "id": "my8tqsx7-7a0386f8",
+    "fecha": "2026-12-29",
+    "sku": "3219610000141",
+    "descripcion": "TIMER DISEÑO, 0000, 0015",
+    "cantidad": 6500,
+    "asn": "180101825",
+    "incidencia": "MASTER CONTIENE CODIGO DEL PROVEEDOR",
+    "innerRecibido": "13219610000148",
+    "masterRecibido": "23219610000145",
+    "innerSistema": "13219610000148",
+    "masterSistema": "23219610000145",
+    "validado": false,
+    "revisado": false,
+    "subido": false,
+    "imagen": "imagenes/my8tqnzf-f2d3f2eb.jpg",
+    "creado": "2026-12-29T14:51:38.348Z"
   }
 ]
