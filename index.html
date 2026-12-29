@@ -86,6 +86,7 @@ td .fila{gap:4px;flex-direction:column;align-items:stretch}
   .tabla td::before{content:attr(data-label);font-weight:600;font-size:.85rem;color:var(--suave);text-align:left;flex:none;max-width:45%}
   .tabla td.num,.tabla td.centro{text-align:right}
   td .fila{flex-direction:row;flex-wrap:wrap;justify-content:flex-end}
+  .tabla .estados{align-items:flex-end}
   .tabla table{font-size:.94rem}
   td button{min-height:42px;font-size:.88rem}
   td button{min-height:42px}
@@ -280,7 +281,7 @@ function pintar() {
     };
     celda(fechaCL(r.fecha), "junto"); celda(r.sku); celda(r.descripcion, "ancha"); celda(r.cantidad, "num"); celda(r.asn); celda(r.incidencia, "ancha");
     for (const tipo of ["inner", "master"]) { // recibido y en sistema juntos, uno sobre otro
-      const td = celda("", "dos");
+      const td = celda("", "dos"), par = document.createElement("div"); td.append(par);
       for (const [sufijo, et, nombre] of [["Recibido", "Rec.", "recibido"], ["Sistema", "Sist.", "en sistema"]]) {
         const div = document.createElement("div"), e = document.createElement("span");
         e.className = "et"; e.textContent = et; e.title = nombre; div.append(e, conteo(r[tipo + sufijo]) ?? "—");
@@ -288,7 +289,7 @@ function pintar() {
           div.className = "descuadre"; div.title = `No cuadra con el ${tipo} recibido`;
           const sr = document.createElement("span"); sr.className = "oculto"; sr.textContent = " (no cuadra con lo recibido)"; div.append(sr);
         }
-        td.append(div);
+        par.append(div);
       }
     }
     const caja = document.createElement("div"); caja.className = "estados";
