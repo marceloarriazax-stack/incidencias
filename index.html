@@ -11,13 +11,14 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
 header{background:var(--tinta);color:#fff;border-bottom:5px solid var(--acento)}
-header>div,main{max-width:1180px;margin:0 auto;padding:16px 20px}
+header>div,main{max-width:1900px;margin:0 auto;padding:16px 20px}
 header>div{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
 h1{font-size:1.3rem;margin:0}
 h2{font-size:1.1rem;margin:0}
 .conexion{display:flex;gap:12px;align-items:center;font-size:.92rem;min-width:0;overflow-wrap:anywhere}
 main{display:grid;gap:20px;padding-top:20px;padding-bottom:48px}
 section{background:var(--panel);border:1px solid var(--linea);border-radius:6px;padding:20px;min-width:0}
+section.angosta{width:100%;max-width:1180px;justify-self:center}
 form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
 .c2{grid-column:span 2}.c4{grid-column:1/-1}
 label.campo{display:block;font-weight:600;font-size:.92rem}
@@ -42,20 +43,21 @@ header button:hover{background:#34403c}
 .barra{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .barra input{width:260px;max-width:100%;margin:0}
 .tabla{overflow-x:auto;margin-top:16px}
-table{border-collapse:collapse;width:100%;font-size:.94rem}
-th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--linea);vertical-align:middle}
-th{font-size:.85rem;color:var(--suave);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.84rem;line-height:1.3}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--linea);vertical-align:middle}
+th{font-size:.78rem;color:var(--suave);white-space:normal;vertical-align:bottom}
 td{overflow-wrap:break-word}
+td.ancha{min-width:150px}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 td.junto{white-space:nowrap}
 td.centro,th.centro{text-align:center}
-td input[type=checkbox]{width:24px;height:24px;margin:0;cursor:pointer;accent-color:var(--ok)}
+td input[type=checkbox]{width:22px;height:22px;margin:0;cursor:pointer;accent-color:var(--ok)}
 .si{color:var(--ok);font-weight:700}.no{color:var(--suave)}
 td.descuadre{background:#fbe3df;color:var(--error);font-weight:700}
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .leyenda{color:var(--suave);font-size:.88rem;margin:10px 0 0}
 .leyenda span{display:inline-block;width:12px;height:12px;background:#fbe3df;border:1px solid var(--error);vertical-align:-1px;margin-right:4px}
-td button{min-height:36px;padding:4px 11px;font-size:.88rem}
+td button{min-height:32px;padding:3px 9px;font-size:.8rem}
 .vacio{padding:26px 0 8px;color:var(--suave)}
 footer{max-width:1180px;margin:0 auto;padding:0 20px 28px;text-align:right}
 button.discreto{background:transparent;border:0;color:var(--suave);text-decoration:underline;font-weight:400;font-size:.88rem;min-height:36px;padding:4px 6px}
@@ -65,7 +67,7 @@ dialog::backdrop{background:rgba(15,20,18,.75)}
 dialog img{display:block;max-width:100%;max-height:75vh;margin:0 auto 12px}
 ol{padding-left:22px;margin:10px 0 0}
 li{margin-bottom:5px}
-td .fila{gap:6px;flex-wrap:nowrap}
+td .fila{gap:4px;flex-direction:column;align-items:stretch}
 @media(max-width:760px){
   form{grid-template-columns:repeat(2,minmax(0,1fr))}.c4,.c2{grid-column:1/-1}
   header>div,main{padding-left:12px;padding-right:12px}
@@ -78,7 +80,9 @@ td .fila{gap:6px;flex-wrap:nowrap}
   .tabla td:last-child{border-bottom:0}
   .tabla td::before{content:attr(data-label);font-weight:600;font-size:.85rem;color:var(--suave);text-align:left;flex:none;max-width:45%}
   .tabla td.num,.tabla td.centro{text-align:right}
-  td .fila{flex-wrap:wrap;justify-content:flex-end}
+  td .fila{flex-direction:row;flex-wrap:wrap;justify-content:flex-end}
+  .tabla table{font-size:.94rem}
+  td button{min-height:42px;font-size:.88rem}
   td button{min-height:42px}
 }
 </style>
@@ -92,7 +96,7 @@ td .fila{gap:6px;flex-wrap:nowrap}
 <main>
 
 
-<section id="nuevo" aria-labelledby="tNuevo">
+<section id="nuevo" class="angosta" aria-labelledby="tNuevo">
   <h2 id="tNuevo">Nuevo registro</h2>
   <form id="fRegistro" autocomplete="off">
     <label class="campo">Fecha<input id="fecha" type="date" required></label>
@@ -269,7 +273,7 @@ function pintar() {
     const boton = (t, etiqueta, fn) => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-label", etiqueta); b.onclick = () => fn(b); return b;
     };
-    celda(fechaCL(r.fecha), "junto"); celda(r.sku); celda(r.descripcion); celda(r.cantidad, "num"); celda(r.asn); celda(r.incidencia);
+    celda(fechaCL(r.fecha), "junto"); celda(r.sku); celda(r.descripcion, "ancha"); celda(r.cantidad, "num"); celda(r.asn); celda(r.incidencia, "ancha");
     for (const [id] of CONTEOS) {
       const td = celda(conteo(r[id]) ?? "", "junto");
       if (id.endsWith("Sistema") && noCuadra(r, id.replace("Sistema", ""))) {
