@@ -104,10 +104,10 @@ li{margin-bottom:5px}
     <label class="campo">Cantidad<input id="cantidad" type="number" inputmode="numeric" min="1" step="1" required></label>
     <label class="campo c2">Descripción<input id="descripcion" required></label>
     <label class="campo c2">Incidencia<input id="incidencia" list="tipos" required><datalist id="tipos"></datalist></label>
-    <label class="campo">Inner recibido<input id="innerRecibido" type="number" inputmode="numeric" min="0" step="1"></label>
-    <label class="campo">Master recibido<input id="masterRecibido" type="number" inputmode="numeric" min="0" step="1"></label>
-    <label class="campo">Inner en sistema<input id="innerSistema" type="number" inputmode="numeric" min="0" step="1"></label>
-    <label class="campo">Master en sistema<input id="masterSistema" type="number" inputmode="numeric" min="0" step="1"></label>
+    <label class="campo">Inner recibido<input id="innerRecibido" spellcheck="false" autocapitalize="none"></label>
+    <label class="campo">Master recibido<input id="masterRecibido" spellcheck="false" autocapitalize="none"></label>
+    <label class="campo">Inner en sistema<input id="innerSistema" spellcheck="false" autocapitalize="none"></label>
+    <label class="campo">Master en sistema<input id="masterSistema" spellcheck="false" autocapitalize="none"></label>
     <div class="foto c4" id="zona">
       <img id="previa" alt="Vista previa de la imagen" hidden>
       <div>
@@ -131,7 +131,7 @@ li{margin-bottom:5px}
   </div>
   <p class="aviso" id="avisoLista" role="status"></p>
   <div class="tabla" id="tabla" hidden><table>
-    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th class="num">Inner recibido</th><th class="num">Master recibido</th><th class="num">Inner en sistema</th><th class="num">Master en sistema</th><th>Imagen</th><th id="thAcciones" hidden><span class="oculto">Acciones</span></th></tr></thead>
+    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th>Inner recibido</th><th>Master recibido</th><th>Inner en sistema</th><th>Master en sistema</th><th>Imagen</th><th id="thAcciones" hidden><span class="oculto">Acciones</span></th></tr></thead>
     <tbody id="filas"></tbody>
   </table>
   <p class="leyenda"><span aria-hidden="true"></span>En rojo: lo que hay en sistema no cuadra con lo recibido.</p></div>
@@ -149,9 +149,9 @@ li{margin-bottom:5px}
 const ARCHIVO = "datos/registros.json";
 const CARPETA_IMG = "imagenes";
 const LADO_MAX = 1600; // las fotos se reducen a este tamaño antes de subirlas
-// Conteos de inner y master. Los registros antiguos no los tienen y se muestran vacíos.
+// Códigos de inner y master. Los registros antiguos no los tienen y se muestran vacíos.
 const CONTEOS = [["innerRecibido", "Inner recibido"], ["masterRecibido", "Master recibido"], ["innerSistema", "Inner en sistema"], ["masterSistema", "Master en sistema"]];
-const conteo = v => v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+const conteo = v => v === null || v === undefined || String(v).trim() === "" ? null : String(v).trim();
 const noCuadra = (r, tipo) => { const a = conteo(r[tipo + "Recibido"]), b = conteo(r[tipo + "Sistema"]); return a !== null && b !== null && a !== b; };
 
 const $ = id => document.getElementById(id);
@@ -342,16 +342,11 @@ $("fRegistro").addEventListener("submit", async ev => {
   for (const id of ["sku", "descripcion", "incidencia"]) if (!v(id)) {
     avisar("aviso", "Completa SKU, descripción e incidencia.", "error"); $(id).focus(); return;
   }
-  for (const [id, nombre] of CONTEOS) {
-    const n = v(id);
-    if (n && !(/^\d+$/.test(n))) { avisar("aviso", `${nombre} debe ser un número entero sin decimales.`, "error"); $(id).focus(); return; }
-    if (!n && $(id).validity.badInput) { avisar("aviso", `Revisa ${nombre.toLowerCase()}: no es un número válido.`, "error"); $(id).focus(); return; }
-  }
   idPendiente = idPendiente || nuevoId();
   const f = foto;
   const reg = { id: idPendiente, fecha: v("fecha"), sku: v("sku"), descripcion: v("descripcion"), cantidad: Number(v("cantidad")),
     asn: v("asn"), incidencia: v("incidencia"),
-    ...Object.fromEntries(CONTEOS.map(([id]) => [id, v(id) === "" ? null : Number(v(id))])),
+    ...Object.fromEntries(CONTEOS.map(([id]) => [id, v(id) || null])),
     imagen: f ? f.ruta : null, creado: new Date().toISOString() };
   ocupado = true; $("btnGuardar").disabled = true;
   try {
@@ -383,7 +378,7 @@ function pintar() {
     };
     celda(fechaCL(r.fecha), "junto"); celda(r.sku); celda(r.descripcion); celda(r.cantidad, "num"); celda(r.asn); celda(r.incidencia);
     for (const [id] of CONTEOS) {
-      const td = celda(conteo(r[id]) ?? "", "num");
+      const td = celda(conteo(r[id]) ?? "", "junto");
       if (id.endsWith("Sistema") && noCuadra(r, id.replace("Sistema", ""))) {
         td.classList.add("descuadre");
         const tipo = id.startsWith("inner") ? "inner" : "master";
@@ -445,7 +440,7 @@ $("btnCsv").onclick = () => {
   const estado = (r, t) => conteo(r[t + "Recibido"]) === null || conteo(r[t + "Sistema"]) === null ? "" : noCuadra(r, t) ? "No cuadra" : "Cuadra";
   const filas = [["Fecha", "SKU", "Descripción", "Cantidad", "ASN", "Incidencia", ...CONTEOS.map(c => c[1]), "Inner cuadra", "Master cuadra", "Imagen"].join(";"),
     ...lista.map(r => [txt(fechaCL(r.fecha)), cod(r.sku), txt(r.descripcion), Number(r.cantidad) || 0, cod(r.asn), txt(r.incidencia),
-      ...CONTEOS.map(c => conteo(r[c[0]]) ?? ""), txt(estado(r, "inner")), txt(estado(r, "master")), txt(r.imagen)].join(";"))];
+      ...CONTEOS.map(c => cod(conteo(r[c[0]]) ?? "")), txt(estado(r, "inner")), txt(estado(r, "master")), txt(r.imagen)].join(";"))];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + filas.join("\r\n")], { type: "text/csv;charset=utf-8" }));
   a.download = `incidencias-${hoy()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
