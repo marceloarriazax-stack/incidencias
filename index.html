@@ -48,6 +48,9 @@ th{font-size:.85rem;color:var(--suave);white-space:nowrap}
 td{overflow-wrap:break-word}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 td.junto{white-space:nowrap}
+td.centro,th.centro{text-align:center}
+td input[type=checkbox]{width:24px;height:24px;margin:0;cursor:pointer;accent-color:var(--ok)}
+.si{color:var(--ok);font-weight:700}.no{color:var(--suave)}
 td.descuadre{background:#fbe3df;color:var(--error);font-weight:700}
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .leyenda{color:var(--suave);font-size:.88rem;margin:10px 0 0}
@@ -131,7 +134,7 @@ li{margin-bottom:5px}
   </div>
   <p class="aviso" id="avisoLista" role="status"></p>
   <div class="tabla" id="tabla" hidden><table>
-    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th>Inner recibido</th><th>Master recibido</th><th>Inner en sistema</th><th>Master en sistema</th><th>Imagen</th><th id="thAcciones" hidden><span class="oculto">Acciones</span></th></tr></thead>
+    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th>Inner recibido</th><th>Master recibido</th><th>Inner en sistema</th><th>Master en sistema</th><th class="centro">Validado</th><th class="centro">Revisado</th><th class="centro">Subido</th><th>Imagen</th><th id="thAcciones" hidden><span class="oculto">Acciones</span></th></tr></thead>
     <tbody id="filas"></tbody>
   </table>
   <p class="leyenda"><span aria-hidden="true"></span>En rojo: lo que hay en sistema no cuadra con lo recibido.</p></div>
@@ -152,6 +155,8 @@ const LADO_MAX = 1600; // las fotos se reducen a este tamaño antes de subirlas
 // Códigos de inner y master. Los registros antiguos no los tienen y se muestran vacíos.
 const CONTEOS = [["innerRecibido", "Inner recibido"], ["masterRecibido", "Master recibido"], ["innerSistema", "Inner en sistema"], ["masterSistema", "Master en sistema"]];
 const conteo = v => v === null || v === undefined || String(v).trim() === "" ? null : String(v).trim();
+// Casillas de estado de cada registro; se marcan en Modo edición
+const ESTADOS = [["validado", "Validado"], ["revisado", "Revisado"], ["subido", "Subido"]];
 const noCuadra = (r, tipo) => { const a = conteo(r[tipo + "Recibido"]), b = conteo(r[tipo + "Sistema"]); return a !== null && b !== null && a !== b; };
 
 const $ = id => document.getElementById(id);
@@ -347,6 +352,7 @@ $("fRegistro").addEventListener("submit", async ev => {
   const reg = { id: idPendiente, fecha: v("fecha"), sku: v("sku"), descripcion: v("descripcion"), cantidad: Number(v("cantidad")),
     asn: v("asn"), incidencia: v("incidencia"),
     ...Object.fromEntries(CONTEOS.map(([id]) => [id, v(id) || null])),
+    ...Object.fromEntries(ESTADOS.map(([k]) => [k, false])),
     imagen: f ? f.ruta : null, creado: new Date().toISOString() };
   ocupado = true; $("btnGuardar").disabled = true;
   try {
@@ -365,7 +371,7 @@ $("fRegistro").addEventListener("submit", async ev => {
 function filtrados() {
   const q = $("buscar").value.trim().toLowerCase();
   return registros.filter(r => !q || [r.fecha, fechaCL(r.fecha), r.sku, r.descripcion, r.asn, r.incidencia, ...CONTEOS.map(c => conteo(r[c[0]]) ?? ""),
-    noCuadra(r, "inner") || noCuadra(r, "master") ? "no cuadra" : ""].join(" ").toLowerCase().includes(q))
+    noCuadra(r, "inner") || noCuadra(r, "master") ? "no cuadra" : "", ...ESTADOS.filter(([k]) => r[k]).map(([, n]) => n)].join(" ").toLowerCase().includes(q))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.creado).localeCompare(String(a.creado)));
 }
 function pintar() {
@@ -386,6 +392,15 @@ function pintar() {
         const sr = document.createElement("span"); sr.className = "oculto"; sr.textContent = " (no cuadra con lo recibido)"; td.append(sr);
       }
     }
+    for (const [k, nombre] of ESTADOS) {
+      const td = celda("", "centro");
+      if (edicion) {
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!r[k];
+        cb.setAttribute("aria-label", `${nombre}, SKU ${r.sku}`);
+        cb.onchange = () => cambiarEstado(r, k, nombre, cb);
+        td.append(cb);
+      } else { td.textContent = r[k] ? "Sí" : "No"; td.classList.add(r[k] ? "si" : "no"); }
+    }
     if (r.imagen) celda("").append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b))); else celda("Sin imagen", "junto");
     if (edicion) celda("").append(boton("Eliminar", `Eliminar registro del SKU ${r.sku}`, b => eliminar(r, b)));
     return tr;
@@ -397,6 +412,17 @@ function pintar() {
     edicion ? "Aún no hay registros. El primero que guardes aparecerá aquí." : "Aún no hay registros.";
   $("tLista").textContent = registros.length ? `Registros guardados (${registros.length})` : "Registros guardados";
   $("tipos").replaceChildren(...[...new Set(registros.map(r => r.incidencia))].sort().map(t => new Option(t, t)));
+}
+async function cambiarEstado(r, k, nombre, cb) {
+  if (ocupado) { cb.checked = !cb.checked; return avisar("avisoLista", "Espera a que termine el guardado anterior.", "error"); }
+  const valor = cb.checked; ocupado = true; cb.disabled = true; avisar("avisoLista", "Guardando…");
+  try {
+    let existe = false;
+    await modificar(l => l.map(x => x.id !== r.id ? x : (existe = true, { ...x, [k]: valor, [k + "En"]: valor ? new Date().toISOString() : null })),
+      `${valor ? "Marca" : "Desmarca"} ${nombre.toLowerCase()} SKU ${r.sku}`);
+    avisar("avisoLista", existe ? `SKU ${r.sku}: ${nombre.toLowerCase()} ${valor ? "marcado" : "desmarcado"}.` : "Ese registro ya no existe.", existe ? "ok" : "error");
+  } catch (e) { avisar("avisoLista", "No se guardó. " + e.message, "error"); }
+  finally { ocupado = false; pintar(); }
 }
 let cargado = false;
 async function recargar() {
@@ -438,9 +464,10 @@ $("btnCsv").onclick = () => {
   // Los códigos numéricos van como texto para que Excel no quite ceros ni los redondee
   const cod = t => /^\d+$/.test(t || "") ? comillas(`="${t}"`) : txt(t);
   const estado = (r, t) => conteo(r[t + "Recibido"]) === null || conteo(r[t + "Sistema"]) === null ? "" : noCuadra(r, t) ? "No cuadra" : "Cuadra";
-  const filas = [["Fecha", "SKU", "Descripción", "Cantidad", "ASN", "Incidencia", ...CONTEOS.map(c => c[1]), "Inner cuadra", "Master cuadra", "Imagen"].join(";"),
+  const filas = [["Fecha", "SKU", "Descripción", "Cantidad", "ASN", "Incidencia", ...CONTEOS.map(c => c[1]), "Inner cuadra", "Master cuadra", ...ESTADOS.map(e => e[1]), "Imagen"].join(";"),
     ...lista.map(r => [txt(fechaCL(r.fecha)), cod(r.sku), txt(r.descripcion), Number(r.cantidad) || 0, cod(r.asn), txt(r.incidencia),
-      ...CONTEOS.map(c => cod(conteo(r[c[0]]) ?? "")), txt(estado(r, "inner")), txt(estado(r, "master")), txt(r.imagen)].join(";"))];
+      ...CONTEOS.map(c => cod(conteo(r[c[0]]) ?? "")), txt(estado(r, "inner")), txt(estado(r, "master")),
+      ...ESTADOS.map(([k]) => txt(r[k] ? "Sí" : "No")), txt(r.imagen)].join(";"))];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + filas.join("\r\n")], { type: "text/csv;charset=utf-8" }));
   a.download = `incidencias-${hoy()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
