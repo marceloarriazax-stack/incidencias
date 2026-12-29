@@ -1,21 +1,435 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Registro de Incidencias - Cubiscan</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Registro de incidencias</title>
+<style>
+:root{--fondo:#eceeed;--panel:#fff;--tinta:#1c2321;--suave:#5a6562;--linea:#c9cfcd;--acento:#ffc21a;--foco:#0b5c8a;--error:#a62618;--ok:#1c6b3c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+header{background:var(--tinta);color:#fff;border-bottom:5px solid var(--acento)}
+header>div,main{max-width:1180px;margin:0 auto;padding:16px 20px}
+header>div{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
+h1{font-size:1.3rem;margin:0}
+h2{font-size:1.1rem;margin:0}
+.conexion{display:flex;gap:12px;align-items:center;font-size:.92rem;min-width:0;overflow-wrap:anywhere}
+main{display:grid;gap:20px;padding-top:20px;padding-bottom:48px}
+section{background:var(--panel);border:1px solid var(--linea);border-radius:6px;padding:20px;min-width:0}
+form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px}
+.c2{grid-column:span 2}.c4{grid-column:1/-1}
+label.campo{display:block;font-weight:600;font-size:.92rem}
+input:not([type=checkbox]){display:block;width:100%;margin-top:5px;padding:10px 11px;font:inherit;font-weight:400;color:inherit;background:#fff;border:1px solid #87918e;border-radius:4px;min-height:44px}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+button{font:inherit;font-weight:600;min-height:44px;padding:9px 18px;border-radius:4px;border:1px solid #87918e;background:#fff;color:var(--tinta);cursor:pointer}
+button:hover{background:#f1f3f2}
+button.principal{background:var(--acento);border-color:#b98800}
+button.principal:hover{background:#ffd050}
+button:disabled{opacity:.55;cursor:wait}
+header button{background:transparent;color:#fff;border-color:#8c9794;min-height:38px;padding:5px 14px}
+header button:hover{background:#34403c}
+.foto{border:2px dashed #87918e;border-radius:6px;padding:16px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.foto.encima{border-color:var(--foco);background:#eaf3f8}
+.foto img{max-width:180px;max-height:140px;border-radius:4px;display:block}
+.foto p{margin:0 0 10px}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.nota{color:var(--suave);font-size:.9rem;margin:6px 0 0}
+.aviso{margin:0;font-weight:600;min-height:1.45em;overflow-wrap:anywhere}
+.aviso.error{color:var(--error)}.aviso.ok{color:var(--ok)}
+.alerta{background:#fff4d1;border-left:5px solid var(--acento);padding:10px 14px;margin:0}
+.barra{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.barra input{width:260px;max-width:100%;margin:0}
+.tabla{overflow-x:auto;margin-top:16px}
+table{border-collapse:collapse;width:100%;font-size:.94rem}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--linea);vertical-align:middle}
+th{font-size:.85rem;color:var(--suave);white-space:nowrap}
+td{overflow-wrap:break-word}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.junto{white-space:nowrap}
+td.descuadre{background:#fbe3df;color:var(--error);font-weight:700}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.leyenda{color:var(--suave);font-size:.88rem;margin:10px 0 0}
+.leyenda span{display:inline-block;width:12px;height:12px;background:#fbe3df;border:1px solid var(--error);vertical-align:-1px;margin-right:4px}
+td button{min-height:36px;padding:4px 11px;font-size:.88rem}
+.vacio{padding:26px 0 8px;color:var(--suave)}
+dialog{border:0;border-radius:6px;padding:16px;max-width:min(94vw,1000px)}
+dialog::backdrop{background:rgba(15,20,18,.75)}
+dialog img{display:block;max-width:100%;max-height:75vh;margin:0 auto 12px}
+ol{padding-left:22px;margin:10px 0 0}
+li{margin-bottom:5px}
+@media(max-width:760px){form{grid-template-columns:repeat(2,minmax(0,1fr))}.c4,.c2{grid-column:1/-1}}
+</style>
 </head>
 <body>
-  <h1>Nueva Incidencia de Empaque</h1>
-  <form id="formulario-incidencias">
-    <label>SKU: <input type="text" id="sku" required></label><br><br>
-    <label>Descripción SKU: <input type="text" id="descripcion" required></label><br><br>
-    <label>Problema Detectado: <input type="text" id="problema" required></label><br><br>
-    <label>Número ASN: <input type="text" id="asn" required></label><br><br>
-    <label>Unidades: <input type="number" id="unidades" required></label><br><br>
-    <button type="submit">Registrar Incidencia</button>
+<header><div>
+  <h1>Registro de incidencias</h1>
+  <div class="conexion"><span id="estado">Sin conectar</span><button type="button" id="btnConfig">Conexión</button></div>
+</div></header>
+
+<main>
+<section id="config" aria-labelledby="tConfig">
+  <h2 id="tConfig">Conectar con GitHub</h2>
+  <form id="fConfig" autocomplete="off">
+    <label class="campo c2">Usuario u organización<input id="owner" required autocapitalize="none" spellcheck="false"></label>
+    <label class="campo c2">Repositorio<input id="repo" required autocapitalize="none" spellcheck="false"></label>
+    <label class="campo c4">Token de acceso<input id="token" type="password" required autocomplete="off" spellcheck="false"></label>
+    <label class="c4"><input type="checkbox" id="recordar"> Recordar el token en este navegador (solo en un equipo de uso personal)</label>
+    <div class="c4 fila"><button class="principal" id="btnConectar">Conectar</button><button type="button" id="btnOlvidar">Borrar token guardado</button></div>
+    <p class="aviso c4" id="avisoConfig" role="status"></p>
   </form>
+  <details>
+    <summary>Cómo crear el token</summary>
+    <ol>
+      <li>En GitHub abre Settings, Developer settings, Personal access tokens, Fine-grained tokens.</li>
+      <li>Presiona Generate new token y ponle una fecha de vencimiento.</li>
+      <li>En Repository access elige Only select repositories y marca solo este repositorio.</li>
+      <li>En Permissions agrega Contents con acceso Read and write.</li>
+      <li>Genera el token, cópialo y pégalo arriba.</li>
+    </ol>
+  </details>
+</section>
 
+<p class="alerta" id="publico" hidden>Este repositorio es público: cualquier persona puede ver los datos y las fotos que guardes. Si son datos internos, usa uno privado.</p>
 
+<section aria-labelledby="tNuevo">
+  <h2 id="tNuevo">Nuevo registro</h2>
+  <form id="fRegistro" autocomplete="off">
+    <label class="campo">Fecha<input id="fecha" type="date" required></label>
+    <label class="campo">SKU<input id="sku" required spellcheck="false"></label>
+    <label class="campo">ASN<input id="asn" spellcheck="false"></label>
+    <label class="campo">Cantidad<input id="cantidad" type="number" inputmode="numeric" min="1" step="1" required></label>
+    <label class="campo c2">Descripción<input id="descripcion" required></label>
+    <label class="campo c2">Incidencia<input id="incidencia" list="tipos" required><datalist id="tipos"></datalist></label>
+    <label class="campo">Inner recibido<input id="innerRecibido" type="number" inputmode="numeric" min="0" step="1"></label>
+    <label class="campo">Master recibido<input id="masterRecibido" type="number" inputmode="numeric" min="0" step="1"></label>
+    <label class="campo">Inner en sistema<input id="innerSistema" type="number" inputmode="numeric" min="0" step="1"></label>
+    <label class="campo">Master en sistema<input id="masterSistema" type="number" inputmode="numeric" min="0" step="1"></label>
+    <div class="foto c4" id="zona">
+      <img id="previa" alt="Vista previa de la imagen" hidden>
+      <div>
+        <p id="textoFoto">Arrastra una imagen, pégala con Ctrl+V o elígela.</p>
+        <div class="fila"><button type="button" id="btnFoto">Elegir imagen</button><button type="button" id="btnQuitar" hidden>Quitar</button></div>
+        <input type="file" id="archivo" accept="image/*" hidden>
+      </div>
+    </div>
+    <div class="c4 fila"><button class="principal" id="btnGuardar">Guardar en GitHub</button><p class="aviso" id="aviso" role="status"></p></div>
+  </form>
+</section>
+
+<section aria-labelledby="tLista">
+  <div class="barra">
+    <h2 id="tLista">Registros guardados</h2>
+    <div class="fila">
+      <input type="search" id="buscar" placeholder="Buscar" aria-label="Buscar en los registros">
+      <button type="button" id="btnRecargar">Actualizar</button>
+      <button type="button" id="btnCsv">Descargar para Excel</button>
+    </div>
+  </div>
+  <p class="aviso" id="avisoLista" role="status"></p>
+  <div class="tabla" id="tabla" hidden><table>
+    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th class="num">Inner recibido</th><th class="num">Master recibido</th><th class="num">Inner en sistema</th><th class="num">Master en sistema</th><th>Imagen</th><th><span hidden>Acciones</span></th></tr></thead>
+    <tbody id="filas"></tbody>
+  </table>
+  <p class="leyenda"><span aria-hidden="true"></span>En rojo: lo que hay en sistema no cuadra con lo recibido.</p></div>
+  <p class="vacio" id="vacio">Conecta tu repositorio para ver los registros.</p>
+</section>
+</main>
+
+<dialog id="visor"><img id="visorImg" alt=""><button type="button" id="btnCerrar">Cerrar</button></dialog>
+
+<script>
+"use strict";
+// Archivos dentro del repositorio
+const ARCHIVO = "datos/registros.json";
+const CARPETA_IMG = "imagenes";
+const LADO_MAX = 1600; // las fotos se reducen a este tamaño antes de subirlas
+// Conteos de inner y master. Los registros antiguos no los tienen y se muestran vacíos.
+const CONTEOS = [["innerRecibido", "Inner recibido"], ["masterRecibido", "Master recibido"], ["innerSistema", "Inner en sistema"], ["masterSistema", "Master en sistema"]];
+const conteo = v => v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+const noCuadra = (r, tipo) => { const a = conteo(r[tipo + "Recibido"]), b = conteo(r[tipo + "Sistema"]); return a !== null && b !== null && a !== b; };
+
+const $ = id => document.getElementById(id);
+const CLAVE = "registro-incidencias";
+let con = null;        // {owner, repo, token, rama}
+let registros = [];
+let foto = null;       // {base64, url, ruta, subida}
+let idPendiente = null; // se conserva si falla, para no duplicar al reintentar
+let ocupado = false;
+
+/* ---------- utilidades ---------- */
+const nuevoId = () => Date.now().toString(36) + "-" +
+  Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, "0")).join("");
+function avisar(id, texto, tipo = "") { $(id).textContent = texto; $(id).className = "aviso " + tipo; }
+function leer(almacen) { try { return JSON.parse(window[almacen].getItem(CLAVE)) || {}; } catch { return {}; } }
+function escribir(almacen, valor) { try { window[almacen].setItem(CLAVE, JSON.stringify(valor)); } catch {} }
+function hoy() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+const fechaCL = f => /^\d{4}-\d\d-\d\d$/.test(f || "") ? f.split("-").reverse().join("-") : (f || "");
+function aBase64(texto) {
+  const bytes = new TextEncoder().encode(texto); let s = "";
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(s);
+}
+const aBytes = b64 => Uint8Array.from(atob(b64.replace(/\s/g, "")), c => c.charCodeAt(0));
+
+/* ---------- GitHub ---------- */
+async function api(ruta, opciones = {}, c = con) {
+  let r;
+  try {
+    r = await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}${ruta}`, {
+      ...opciones, cache: "no-store",
+      headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + c.token }
+    });
+  } catch { throw new Error("No se pudo llegar a GitHub. Revisa la conexión a internet."); }
+  if (r.ok) return r.json();
+  const detalle = (await r.json().catch(() => ({}))).message || "";
+  const e = new Error(
+    r.status === 401 ? "El token no es válido o venció. Crea uno nuevo y vuelve a conectar." :
+    r.status === 403 && /rate limit/i.test(detalle) ? "GitHub limitó las solicitudes. Espera unos minutos y reintenta." :
+    r.status === 403 ? "El token no tiene permiso. Necesita Contents con Read and write en este repositorio." :
+    r.status === 404 ? "No se encontró. Revisa el usuario, el repositorio y que el token tenga acceso a él." :
+    `GitHub respondió con error ${r.status}. ${detalle}`);
+  e.status = r.status; throw e;
+}
+const enc = p => p.split("/").map(encodeURIComponent).join("/");
+const obtener = ruta => api(`/contents/${enc(ruta)}?ref=${encodeURIComponent(con.rama)}`);
+const enviar = (metodo, ruta, cuerpo) =>
+  api(`/contents/${enc(ruta)}`, { method: metodo, body: JSON.stringify({ ...cuerpo, branch: con.rama }) });
+async function contenido(f) { // sobre 1 MB GitHub no incluye el contenido y hay que pedir el blob
+  return aBytes(f.encoding === "base64" && f.content ? f.content : (await api("/git/blobs/" + f.sha)).content);
+}
+async function leerRegistros() {
+  let f;
+  try { f = await obtener(ARCHIVO); }
+  catch (e) { if (e.status === 404) return { lista: [], sha: undefined }; throw e; }
+  let lista;
+  try { lista = JSON.parse(new TextDecoder().decode(await contenido(f))); } catch (e) { if (e.status) throw e; }
+  if (!Array.isArray(lista)) throw new Error(`El archivo ${ARCHIVO} está dañado. No se modificó nada; revísalo en GitHub.`);
+  return { lista, sha: f.sha };
+}
+// Lee la última versión, aplica el cambio y guarda. Si otra persona guardó entremedio, repite.
+async function modificar(cambio, mensaje) {
+  for (let intento = 0; ; intento++) {
+    const { lista, sha } = await leerRegistros();
+    const nueva = cambio(lista);
+    try {
+      await enviar("PUT", ARCHIVO, { message: mensaje, content: aBase64(JSON.stringify(nueva, null, 2) + "\n"), sha });
+      registros = nueva; return;
+    } catch (e) {
+      if (![409, 422].includes(e.status) || intento >= 4) throw e;
+      await new Promise(s => setTimeout(s, 300 * (intento + 1) + Math.random() * 300));
+    }
+  }
+}
+async function subirFoto(f, mensaje) {
+  if (f.subida) return;
+  for (let intento = 0; ; intento++) {
+    try { await enviar("PUT", f.ruta, { message: mensaje, content: f.base64 }); break; }
+    catch (e) {
+      if (e.status === 422 && await obtener(f.ruta).then(() => true, () => false)) break; // ya había quedado subida
+      if (e.status !== 409 || intento >= 4) throw e;
+      await new Promise(s => setTimeout(s, 400 * (intento + 1)));
+    }
+  }
+  f.subida = true;
+}
+
+/* ---------- conexión ---------- */
+async function conectar(c) {
+  avisar("avisoConfig", "Conectando…"); $("btnConectar").disabled = true;
+  try {
+    const info = await api("", {}, c);
+    if (info.permissions && !info.permissions.push) throw new Error("Tu cuenta no puede escribir en este repositorio.");
+    con = { ...c, rama: info.default_branch || "main" };
+    $("estado").textContent = `${c.owner}/${c.repo}`;
+    $("publico").hidden = info.private !== false;
+    $("config").hidden = true; avisar("avisoConfig", "");
+    await recargar(); return true;
+  } catch (e) { $("config").hidden = false; avisar("avisoConfig", e.message, "error"); return false; }
+  finally { $("btnConectar").disabled = false; }
+}
+$("fConfig").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const c = { owner: $("owner").value.trim(), repo: $("repo").value.trim(), token: $("token").value.trim() };
+  if (!await conectar(c)) return;
+  const recordar = $("recordar").checked;
+  escribir("localStorage", { owner: c.owner, repo: c.repo, ...(recordar && { token: c.token }) });
+  escribir("sessionStorage", { token: c.token });
+});
+$("btnConfig").onclick = () => { $("config").hidden = !$("config").hidden; };
+$("btnOlvidar").onclick = () => {
+  const { owner, repo } = leer("localStorage");
+  escribir("localStorage", { owner, repo }); escribir("sessionStorage", {});
+  $("token").value = ""; $("recordar").checked = false;
+  con = null; registros = []; pintar(); $("publico").hidden = true;
+  $("estado").textContent = "Sin conectar"; avisar("avisoConfig", "Token borrado de este navegador.", "ok");
+};
+
+/* ---------- imagen ---------- */
+async function ponerFoto(archivo) {
+  if (!archivo || ocupado) return;
+  if (!archivo.type.startsWith("image/")) return avisar("aviso", "Ese archivo no es una imagen.", "error");
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, LADO_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = Math.max(1, Math.round(img.naturalWidth * k)); lienzo.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = lienzo.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, lienzo.width, lienzo.height);
+    g.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    const datos = lienzo.toDataURL("image/jpeg", 0.85);
+    foto = { base64: datos.split(",")[1], url: datos, ruta: `${CARPETA_IMG}/${nuevoId()}.jpg`, subida: false };
+    $("previa").src = datos; $("previa").hidden = false; $("btnQuitar").hidden = false;
+    $("btnFoto").textContent = "Cambiar imagen"; $("textoFoto").textContent = "Imagen lista para guardar.";
+    avisar("aviso", "");
+  } catch { avisar("aviso", "El navegador no pudo abrir esa imagen. Prueba con JPG o PNG.", "error"); }
+  finally { URL.revokeObjectURL(url); $("archivo").value = ""; }
+}
+function quitarFoto() {
+  foto = null; $("previa").hidden = true; $("previa").removeAttribute("src"); $("btnQuitar").hidden = true;
+  $("btnFoto").textContent = "Elegir imagen"; $("textoFoto").textContent = "Arrastra una imagen, pégala con Ctrl+V o elígela.";
+}
+$("btnFoto").onclick = () => $("archivo").click();
+$("btnQuitar").onclick = () => { if (!ocupado) quitarFoto(); };
+$("archivo").onchange = e => ponerFoto(e.target.files[0]);
+addEventListener("paste", e => {
+  const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith("image/"));
+  if (f) { e.preventDefault(); ponerFoto(f); }
+});
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => e.preventDefault());
+$("zona").addEventListener("dragover", () => $("zona").classList.add("encima"));
+$("zona").addEventListener("dragleave", () => $("zona").classList.remove("encima"));
+$("zona").addEventListener("drop", e => { $("zona").classList.remove("encima"); ponerFoto(e.dataTransfer.files[0]); });
+
+/* ---------- guardar ---------- */
+$("fRegistro").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if (ocupado) return;
+  if (!con) { $("config").hidden = false; avisar("aviso", "Primero conecta tu repositorio.", "error"); $("owner").focus(); return; }
+  const v = id => $(id).value.trim();
+  for (const id of ["sku", "descripcion", "incidencia"]) if (!v(id)) {
+    avisar("aviso", "Completa SKU, descripción e incidencia.", "error"); $(id).focus(); return;
+  }
+  for (const [id, nombre] of CONTEOS) {
+    const n = v(id);
+    if (n && !(/^\d+$/.test(n))) { avisar("aviso", `${nombre} debe ser un número entero sin decimales.`, "error"); $(id).focus(); return; }
+    if (!n && $(id).validity.badInput) { avisar("aviso", `Revisa ${nombre.toLowerCase()}: no es un número válido.`, "error"); $(id).focus(); return; }
+  }
+  idPendiente = idPendiente || nuevoId();
+  const f = foto;
+  const reg = { id: idPendiente, fecha: v("fecha"), sku: v("sku"), descripcion: v("descripcion"), cantidad: Number(v("cantidad")),
+    asn: v("asn"), incidencia: v("incidencia"),
+    ...Object.fromEntries(CONTEOS.map(([id]) => [id, v(id) === "" ? null : Number(v(id))])),
+    imagen: f ? f.ruta : null, creado: new Date().toISOString() };
+  ocupado = true; $("btnGuardar").disabled = true;
+  try {
+    if (f) { avisar("aviso", "Subiendo imagen…"); await subirFoto(f, `Imagen SKU ${reg.sku}`); }
+    avisar("aviso", "Guardando registro…");
+    await modificar(l => [...l.filter(r => r.id !== reg.id), reg], `Registro SKU ${reg.sku}: ${reg.incidencia}`);
+    idPendiente = null; quitarFoto();
+    for (const id of ["sku", "descripcion", "cantidad", "incidencia", ...CONTEOS.map(c => c[0])]) $(id).value = ""; // fecha y ASN se mantienen
+    $("buscar").value = ""; pintar();
+    avisar("aviso", `SKU ${reg.sku} guardado.`, "ok"); $("sku").focus();
+  } catch (e) { avisar("aviso", "No se guardó. " + e.message, "error"); }
+  finally { ocupado = false; $("btnGuardar").disabled = false; }
+});
+
+/* ---------- lista ---------- */
+function filtrados() {
+  const q = $("buscar").value.trim().toLowerCase();
+  return registros.filter(r => !q || [r.fecha, fechaCL(r.fecha), r.sku, r.descripcion, r.asn, r.incidencia, ...CONTEOS.map(c => conteo(r[c[0]]) ?? ""),
+    noCuadra(r, "inner") || noCuadra(r, "master") ? "no cuadra" : ""].join(" ").toLowerCase().includes(q))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.creado).localeCompare(String(a.creado)));
+}
+function pintar() {
+  const lista = filtrados();
+  $("filas").replaceChildren(...lista.map(r => {
+    const tr = document.createElement("tr");
+    const celda = (t, c = "") => { const td = tr.insertCell(); td.textContent = t ?? ""; td.className = c; return td; };
+    const boton = (t, etiqueta, fn) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-label", etiqueta); b.onclick = () => fn(b); return b;
+    };
+    celda(fechaCL(r.fecha), "junto"); celda(r.sku); celda(r.descripcion); celda(r.cantidad, "num"); celda(r.asn); celda(r.incidencia);
+    for (const [id] of CONTEOS) {
+      const td = celda(conteo(r[id]) ?? "", "num");
+      if (id.endsWith("Sistema") && noCuadra(r, id.replace("Sistema", ""))) {
+        td.classList.add("descuadre");
+        const tipo = id.startsWith("inner") ? "inner" : "master";
+        td.title = `No cuadra con el ${tipo} recibido (${conteo(r[tipo + "Recibido"])})`;
+        const sr = document.createElement("span"); sr.className = "oculto"; sr.textContent = " (no cuadra con lo recibido)"; td.append(sr);
+      }
+    }
+    if (r.imagen) celda("").append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b))); else celda("Sin imagen", "junto");
+    celda("").append(boton("Eliminar", `Eliminar registro del SKU ${r.sku}`, b => eliminar(r, b)));
+    return tr;
+  }));
+  $("tabla").hidden = !lista.length; $("vacio").hidden = !!lista.length;
+  $("vacio").textContent = !con ? "Conecta tu repositorio para ver los registros." :
+    registros.length ? "Ningún registro coincide con la búsqueda." : "Aún no hay registros. El primero que guardes aparecerá aquí.";
+  $("tLista").textContent = registros.length ? `Registros guardados (${registros.length})` : "Registros guardados";
+  $("tipos").replaceChildren(...[...new Set(registros.map(r => r.incidencia))].sort().map(t => new Option(t, t)));
+}
+async function recargar() {
+  if (!con) return avisar("avisoLista", "Primero conecta tu repositorio.", "error");
+  avisar("avisoLista", "Cargando registros…");
+  try { registros = (await leerRegistros()).lista; avisar("avisoLista", ""); }
+  catch (e) { avisar("avisoLista", e.message, "error"); }
+  pintar();
+}
+async function verFoto(r, b) {
+  b.disabled = true; avisar("avisoLista", "");
+  try {
+    const url = URL.createObjectURL(new Blob([await contenido(await obtener(r.imagen))], { type: "image/jpeg" }));
+    $("visorImg").src = url; $("visorImg").alt = `Imagen del SKU ${r.sku}: ${r.incidencia}`; $("visor").showModal();
+  } catch (e) { avisar("avisoLista", "No se pudo abrir la imagen. " + e.message, "error"); }
+  finally { b.disabled = false; }
+}
+$("btnCerrar").onclick = () => $("visor").close();
+$("visor").addEventListener("close", () => { URL.revokeObjectURL($("visorImg").src); $("visorImg").removeAttribute("src"); });
+async function eliminar(r, b) {
+  if (ocupado || !confirm(`¿Eliminar el registro del SKU ${r.sku} (${r.incidencia})?`)) return;
+  ocupado = true; b.disabled = true; avisar("avisoLista", "Eliminando…");
+  try {
+    await modificar(l => l.filter(x => x.id !== r.id), `Elimina registro SKU ${r.sku}`);
+    pintar(); avisar("avisoLista", "Registro eliminado.", "ok");
+    if (r.imagen) try {
+      await enviar("DELETE", r.imagen, { message: `Elimina imagen SKU ${r.sku}`, sha: (await obtener(r.imagen)).sha });
+    } catch (e) { if (e.status !== 404) avisar("avisoLista", `Registro eliminado, pero su imagen quedó en ${r.imagen}.`, "error"); }
+  } catch (e) { avisar("avisoLista", "No se eliminó. " + e.message, "error"); b.disabled = false; }
+  finally { ocupado = false; }
+}
+$("buscar").oninput = pintar;
+$("btnRecargar").onclick = recargar;
+$("btnCsv").onclick = () => {
+  const lista = filtrados();
+  if (!lista.length) return avisar("avisoLista", "No hay registros para descargar.", "error");
+  const comillas = t => `"${t.replace(/"/g, '""')}"`;
+  const txt = t => { t = String(t ?? ""); return comillas(/^[=+\-@\t\r]/.test(t) ? "'" + t : t); };
+  // Los códigos numéricos van como texto para que Excel no quite ceros ni los redondee
+  const cod = t => /^\d+$/.test(t || "") ? comillas(`="${t}"`) : txt(t);
+  const estado = (r, t) => conteo(r[t + "Recibido"]) === null || conteo(r[t + "Sistema"]) === null ? "" : noCuadra(r, t) ? "No cuadra" : "Cuadra";
+  const filas = [["Fecha", "SKU", "Descripción", "Cantidad", "ASN", "Incidencia", ...CONTEOS.map(c => c[1]), "Inner cuadra", "Master cuadra", "Imagen"].join(";"),
+    ...lista.map(r => [txt(fechaCL(r.fecha)), cod(r.sku), txt(r.descripcion), Number(r.cantidad) || 0, cod(r.asn), txt(r.incidencia),
+      ...CONTEOS.map(c => conteo(r[c[0]]) ?? ""), txt(estado(r, "inner")), txt(estado(r, "master")), txt(r.imagen)].join(";"))];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + filas.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+  a.download = `incidencias-${hoy()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+/* ---------- inicio ---------- */
+$("fecha").value = hoy();
+{
+  const g = leer("localStorage"), token = leer("sessionStorage").token || g.token;
+  // Abierta desde usuario.github.io/repositorio: usuario y repositorio se rellenan solos
+  const pages = location.hostname.match(/^([^.]+)\.github\.io$/i), carpeta = location.pathname.split("/").filter(Boolean)[0];
+  if (pages && carpeta && !carpeta.includes(".") && !(g.owner && g.repo)) { g.owner = pages[1]; g.repo = decodeURIComponent(carpeta); }
+  $("owner").value = g.owner || ""; $("repo").value = g.repo || "";
+  $("token").value = token || ""; $("recordar").checked = !!g.token;
+  if (g.owner && g.repo && token) conectar({ owner: g.owner, repo: g.repo, token });
+}
+</script>
 </body>
 </html>
