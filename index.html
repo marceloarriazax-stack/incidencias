@@ -65,7 +65,22 @@ dialog::backdrop{background:rgba(15,20,18,.75)}
 dialog img{display:block;max-width:100%;max-height:75vh;margin:0 auto 12px}
 ol{padding-left:22px;margin:10px 0 0}
 li{margin-bottom:5px}
-@media(max-width:760px){form{grid-template-columns:repeat(2,minmax(0,1fr))}.c4,.c2{grid-column:1/-1}}
+td .fila{gap:6px;flex-wrap:nowrap}
+@media(max-width:760px){
+  form{grid-template-columns:repeat(2,minmax(0,1fr))}.c4,.c2{grid-column:1/-1}
+  header>div,main{padding-left:12px;padding-right:12px}
+  section{padding:16px}
+  .barra input{width:100%}
+  .tabla table,.tabla tbody,.tabla tr,.tabla td{display:block;width:100%}
+  .tabla thead{display:none}
+  .tabla tr{border:1px solid var(--linea);border-radius:6px;padding:6px 12px;margin-bottom:12px}
+  .tabla td{display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid #eef0ef;padding:7px 0;text-align:right;white-space:normal}
+  .tabla td:last-child{border-bottom:0}
+  .tabla td::before{content:attr(data-label);font-weight:600;font-size:.85rem;color:var(--suave);text-align:left;flex:none;max-width:45%}
+  .tabla td.num,.tabla td.centro{text-align:right}
+  td .fila{flex-wrap:wrap;justify-content:flex-end}
+  td button{min-height:42px}
+}
 </style>
 </head>
 <body>
@@ -144,6 +159,7 @@ li{margin-bottom:5px}
 
 <footer><button type="button" class="discreto" id="btnEdicion">Modo edición</button></footer>
 
+<input type="file" id="archivoRegistro" accept="image/*" hidden>
 <dialog id="visor"><img id="visorImg" alt=""><button type="button" id="btnCerrar">Cerrar</button></dialog>
 
 <script>
@@ -301,9 +317,8 @@ $("btnSalir").onclick = () => {
 };
 
 /* ---------- imagen ---------- */
-async function ponerFoto(archivo) {
-  if (!archivo || ocupado) return;
-  if (!archivo.type.startsWith("image/")) return avisar("aviso", "Ese archivo no es una imagen.", "error");
+// Reduce la foto y la deja en JPG. Devuelve un data URL.
+async function comprimir(archivo) {
   const url = URL.createObjectURL(archivo);
   try {
     const img = new Image(); img.src = url; await img.decode();
@@ -313,13 +328,20 @@ async function ponerFoto(archivo) {
     const g = lienzo.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, lienzo.width, lienzo.height);
     g.drawImage(img, 0, 0, lienzo.width, lienzo.height);
-    const datos = lienzo.toDataURL("image/jpeg", 0.85);
+    return lienzo.toDataURL("image/jpeg", 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function ponerFoto(archivo) {
+  if (!archivo || ocupado) return;
+  if (!archivo.type.startsWith("image/")) return avisar("aviso", "Ese archivo no es una imagen.", "error");
+  try {
+    const datos = await comprimir(archivo);
     foto = { base64: datos.split(",")[1], url: datos, ruta: `${CARPETA_IMG}/${nuevoId()}.jpg`, subida: false };
     $("previa").src = datos; $("previa").hidden = false; $("btnQuitar").hidden = false;
     $("btnFoto").textContent = "Cambiar imagen"; $("textoFoto").textContent = "Imagen lista para guardar.";
     avisar("aviso", "");
   } catch { avisar("aviso", "El navegador no pudo abrir esa imagen. Prueba con JPG o PNG.", "error"); }
-  finally { URL.revokeObjectURL(url); $("archivo").value = ""; }
+  finally { $("archivo").value = ""; }
 }
 function quitarFoto() {
   foto = null; $("previa").hidden = true; $("previa").removeAttribute("src"); $("btnQuitar").hidden = true;
@@ -376,9 +398,10 @@ function filtrados() {
 }
 function pintar() {
   const lista = filtrados();
+  const etiquetas = [...document.querySelectorAll("thead th")].map(th => th.textContent.trim());
   $("filas").replaceChildren(...lista.map(r => {
     const tr = document.createElement("tr");
-    const celda = (t, c = "") => { const td = tr.insertCell(); td.textContent = t ?? ""; td.className = c; return td; };
+    const celda = (t, c = "") => { const td = tr.insertCell(); td.textContent = t ?? ""; td.className = c; td.dataset.label = etiquetas[td.cellIndex] || ""; return td; };
     const boton = (t, etiqueta, fn) => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-label", etiqueta); b.onclick = () => fn(b); return b;
     };
@@ -401,7 +424,10 @@ function pintar() {
         td.append(cb);
       } else { td.textContent = r[k] ? "Sí" : "No"; td.classList.add(r[k] ? "si" : "no"); }
     }
-    if (r.imagen) celda("").append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b))); else celda("Sin imagen", "junto");
+    const tdFoto = celda(r.imagen || edicion ? "" : "Sin imagen", "junto"), grupo = document.createElement("div"); grupo.className = "fila";
+    if (r.imagen) grupo.append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b)));
+    if (edicion) grupo.append(boton(r.imagen ? "Cambiar foto" : "Agregar foto", `${r.imagen ? "Cambiar" : "Agregar"} la foto del SKU ${r.sku}`, () => elegirFoto(r)));
+    if (grupo.childElementCount) tdFoto.append(grupo);
     if (edicion) celda("").append(boton("Eliminar", `Eliminar registro del SKU ${r.sku}`, b => eliminar(r, b)));
     return tr;
   }));
@@ -430,6 +456,33 @@ async function recargar() {
   try { registros = (await leerRegistros()).lista; cargado = true; avisar("avisoLista", ""); }
   catch (e) { avisar("avisoLista", e.message, "error"); }
   pintar();
+}
+let registroFoto = null; // registro al que se le pone la foto elegida
+function elegirFoto(r) {
+  if (ocupado) return avisar("avisoLista", "Espera a que termine el guardado anterior.", "error");
+  registroFoto = r; $("archivoRegistro").click();
+}
+$("archivoRegistro").onchange = e => { const a = e.target.files[0]; e.target.value = ""; if (a && registroFoto) cambiarFoto(registroFoto, a); };
+async function cambiarFoto(r, archivo) {
+  if (ocupado) return;
+  if (!archivo.type.startsWith("image/")) return avisar("avisoLista", "Ese archivo no es una imagen.", "error");
+  ocupado = true; avisar("avisoLista", `Preparando la foto del SKU ${r.sku}…`);
+  try {
+    let datos;
+    try { datos = await comprimir(archivo); } catch { throw new Error("El navegador no pudo abrir esa imagen. Prueba con JPG o PNG."); }
+    const f = { base64: datos.split(",")[1], ruta: `${CARPETA_IMG}/${nuevoId()}.jpg`, subida: false };
+    avisar("avisoLista", `Subiendo la foto del SKU ${r.sku}…`);
+    await subirFoto(f, `Imagen SKU ${r.sku}`);
+    let anterior = null, existe = false;
+    await modificar(l => { existe = false; return l.map(x => x.id !== r.id ? x : (existe = true, anterior = x.imagen, { ...x, imagen: f.ruta })); },
+      `Foto del registro SKU ${r.sku}`);
+    if (!existe) throw new Error("Ese registro ya no existe. Presiona Actualizar.");
+    avisar("avisoLista", `Foto del SKU ${r.sku} guardada.`, "ok");
+    if (anterior && anterior !== f.ruta) try { // la foto reemplazada se borra; queda en el historial del repositorio
+      await enviar("DELETE", anterior, { message: `Elimina imagen anterior SKU ${r.sku}`, sha: (await obtener(anterior)).sha });
+    } catch {}
+  } catch (e) { avisar("avisoLista", "No se guardó la foto. " + e.message, "error"); }
+  finally { ocupado = false; registroFoto = null; pintar(); }
 }
 async function verFoto(r, b) {
   b.disabled = true; avisar("avisoLista", "");
