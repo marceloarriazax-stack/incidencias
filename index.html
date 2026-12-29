@@ -86,34 +86,13 @@ td .fila{gap:6px;flex-wrap:nowrap}
 <body>
 <header><div>
   <h1>Registro de incidencias</h1>
-  <div class="conexion"><span id="estado">Solo lectura</span><button type="button" id="btnSalir" hidden>Salir del modo edición</button></div>
+  
 </div></header>
 
 <main>
-<section id="config" aria-labelledby="tConfig" hidden>
-  <h2 id="tConfig">Modo edición</h2>
-  <p class="nota">Solo hace falta para guardar o eliminar registros. Para verlos no se necesita.</p>
-  <form id="fConfig" autocomplete="off">
-    <label class="campo c4">Token de acceso<input id="token" type="password" required autocomplete="off" spellcheck="false"></label>
-    <label class="c4"><input type="checkbox" id="recordar" checked> Recordar el token en este navegador (solo en tu equipo personal)</label>
-    <div class="c4 fila"><button class="principal" id="btnConectar">Entrar</button><button type="button" id="btnCancelar">Cancelar</button></div>
-    <p class="aviso c4" id="avisoConfig" role="status"></p>
-  </form>
-  <details>
-    <summary>Cómo crear el token</summary>
-    <ol>
-      <li>En GitHub abre Settings, Developer settings, Personal access tokens, Fine-grained tokens.</li>
-      <li>Presiona Generate new token y ponle una fecha de vencimiento.</li>
-      <li>En Repository access elige Only select repositories y marca el repositorio incidencias.</li>
-      <li>Más abajo, en Permissions, abre Repository permissions, busca Contents y elige Read and write.</li>
-      <li>Genera el token, cópialo y pégalo arriba.</li>
-    </ol>
-  </details>
-</section>
 
-<p class="alerta" id="publico" hidden>Este repositorio es público: cualquier persona puede ver los datos y las fotos que guardes. Si son datos internos, usa uno privado.</p>
 
-<section id="nuevo" aria-labelledby="tNuevo" hidden>
+<section id="nuevo" aria-labelledby="tNuevo">
   <h2 id="tNuevo">Nuevo registro</h2>
   <form id="fRegistro" autocomplete="off">
     <label class="campo">Fecha<input id="fecha" type="date" required></label>
@@ -134,7 +113,7 @@ td .fila{gap:6px;flex-wrap:nowrap}
         <input type="file" id="archivo" accept="image/*" hidden>
       </div>
     </div>
-    <div class="c4 fila"><button class="principal" id="btnGuardar">Guardar en GitHub</button><p class="aviso" id="aviso" role="status"></p></div>
+    <div class="c4 fila"><button class="principal" id="btnGuardar">Guardar</button><p class="aviso" id="aviso" role="status"></p></div>
   </form>
 </section>
 
@@ -149,7 +128,7 @@ td .fila{gap:6px;flex-wrap:nowrap}
   </div>
   <p class="aviso" id="avisoLista" role="status"></p>
   <div class="tabla" id="tabla" hidden><table>
-    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th>Inner recibido</th><th>Master recibido</th><th>Inner en sistema</th><th>Master en sistema</th><th class="centro">Validado</th><th class="centro">Revisado</th><th class="centro">Subido</th><th>Imagen</th><th id="thAcciones" hidden><span class="oculto">Acciones</span></th></tr></thead>
+    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th>Inner recibido</th><th>Master recibido</th><th>Inner en sistema</th><th>Master en sistema</th><th class="centro">Validado</th><th class="centro">Revisado</th><th class="centro">Subido</th><th>Imagen</th></tr></thead>
     <tbody id="filas"></tbody>
   </table>
   <p class="leyenda"><span aria-hidden="true"></span>En rojo: lo que hay en sistema no cuadra con lo recibido.</p></div>
@@ -157,164 +136,54 @@ td .fila{gap:6px;flex-wrap:nowrap}
 </section>
 </main>
 
-<footer><button type="button" class="discreto" id="btnEdicion">Modo edición</button></footer>
 
 <input type="file" id="archivoRegistro" accept="image/*" hidden>
 <dialog id="visor"><img id="visorImg" alt=""><button type="button" id="btnCerrar">Cerrar</button></dialog>
 
 <script>
 "use strict";
-// Archivos dentro del repositorio
-const ARCHIVO = "datos/registros.json";
-const CARPETA_IMG = "imagenes";
+// Dirección de la aplicación web de Google Apps Script (la hoja de Google Sheets donde se guardan los registros)
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLOgueX9zapgdPtRc9lGItX2rV1dV-YzTeczH2tGBqVSxJOuIKpqUz1oE28Ekef73Agg/exec";
 const LADO_MAX = 1600; // las fotos se reducen a este tamaño antes de subirlas
 // Códigos de inner y master. Los registros antiguos no los tienen y se muestran vacíos.
 const CONTEOS = [["innerRecibido", "Inner recibido"], ["masterRecibido", "Master recibido"], ["innerSistema", "Inner en sistema"], ["masterSistema", "Master en sistema"]];
 const conteo = v => v === null || v === undefined || String(v).trim() === "" ? null : String(v).trim();
-// Casillas de estado de cada registro; se marcan en Modo edición
+// Casillas de estado de cada registro
 const ESTADOS = [["validado", "Validado"], ["revisado", "Revisado"], ["subido", "Subido"]];
 const noCuadra = (r, tipo) => { const a = conteo(r[tipo + "Recibido"]), b = conteo(r[tipo + "Sistema"]); return a !== null && b !== null && a !== b; };
 
 const $ = id => document.getElementById(id);
-const CLAVE = "registro-incidencias";
-// Repositorio donde viven los datos: se deduce de la dirección de GitHub Pages
-const pagesHost = location.hostname.match(/^([^.]+)\.github\.io$/i), carpetaPages = location.pathname.split("/").filter(Boolean)[0];
-const DESTINO = pagesHost && carpetaPages && !carpetaPages.includes(".")
-  ? { owner: pagesHost[1], repo: decodeURIComponent(carpetaPages) } : { owner: "marceloarriazax-stack", repo: "incidencias" };
-let con = { ...DESTINO, token: "", rama: "main" };
-let edicion = false;   // con token válido se puede guardar y eliminar
 let registros = [];
-let foto = null;       // {base64, url, ruta, subida}
+let foto = null;        // {base64, url}
 let idPendiente = null; // se conserva si falla, para no duplicar al reintentar
 let ocupado = false;
+let cargado = false;
 
 /* ---------- utilidades ---------- */
 const nuevoId = () => Date.now().toString(36) + "-" +
   Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, "0")).join("");
 function avisar(id, texto, tipo = "") { $(id).textContent = texto; $(id).className = "aviso " + tipo; }
-function leer(almacen) { try { return JSON.parse(window[almacen].getItem(CLAVE)) || {}; } catch { return {}; } }
-function escribir(almacen, valor) { try { window[almacen].setItem(CLAVE, JSON.stringify(valor)); } catch {} }
 function hoy() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
 const fechaCL = f => /^\d{4}-\d\d-\d\d$/.test(f || "") ? f.split("-").reverse().join("-") : (f || "");
-function aBase64(texto) {
-  const bytes = new TextEncoder().encode(texto); let s = "";
-  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(s);
-}
-const aBytes = b64 => Uint8Array.from(atob(b64.replace(/\s/g, "")), c => c.charCodeAt(0));
 
-/* ---------- GitHub ---------- */
-async function api(ruta, opciones = {}, c = con) {
+/* ---------- hoja de Google ---------- */
+async function servidor(cuerpo) {
+  if (!/^https:\/\/script\.google\.com\//.test(APPS_SCRIPT_URL)) throw new Error("La página aún no está conectada a la hoja de Google.");
   let r;
   try {
-    r = await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}${ruta}`, {
-      ...opciones, cache: "no-store",
-      headers: { Accept: "application/vnd.github+json", ...(c.token && { Authorization: "Bearer " + c.token }) }
-    });
-  } catch { throw new Error("No se pudo llegar a GitHub. Revisa la conexión a internet."); }
-  if (r.ok) return r.json();
-  const detalle = (await r.json().catch(() => ({}))).message || "";
-  const e = new Error(
-    r.status === 401 ? "El token no es válido o venció. Crea uno nuevo y vuelve a conectar." :
-    r.status === 403 && /rate limit/i.test(detalle) ? "GitHub limitó las consultas. Espera unos minutos y presiona Actualizar." :
-    r.status === 403 ? "El token no tiene permiso. Necesita Contents con Read and write en este repositorio." :
-    r.status === 404 ? "No se encontró. Revisa el usuario, el repositorio y que el token tenga acceso a él." :
-    `GitHub respondió con error ${r.status}. ${detalle}`);
-  e.status = r.status; e.limite = /rate limit/i.test(detalle); throw e;
+    r = await fetch(APPS_SCRIPT_URL + (cuerpo ? "" : "?v=" + Date.now()), cuerpo
+      ? { method: "POST", body: JSON.stringify(cuerpo), headers: { "Content-Type": "text/plain;charset=utf-8" }, redirect: "follow" }
+      : { cache: "no-store", redirect: "follow" });
+  } catch { throw new Error("No se pudo llegar a la hoja de Google. Revisa la conexión a internet."); }
+  const datos = await r.json().catch(() => null);
+  if (!r.ok || !datos) throw new Error(`La hoja de Google respondió con error ${r.status}.`);
+  if (!datos.ok) throw new Error(datos.error || "La hoja de Google no aceptó el cambio.");
+  return datos;
 }
-const enc = p => p.split("/").map(encodeURIComponent).join("/");
-const obtener = ruta => api(`/contents/${enc(ruta)}?ref=${encodeURIComponent(con.rama)}`);
-const enviar = (metodo, ruta, cuerpo) =>
-  api(`/contents/${enc(ruta)}`, { method: metodo, body: JSON.stringify({ ...cuerpo, branch: con.rama }) });
-async function contenido(f) { // sobre 1 MB GitHub no incluye el contenido y hay que pedir el blob
-  return aBytes(f.encoding === "base64" && f.content ? f.content : (await api("/git/blobs/" + f.sha)).content);
+function actualizarLocal(reg) {
+  const i = registros.findIndex(x => x.id === reg.id);
+  if (i >= 0) registros[i] = reg; else registros.push(reg);
 }
-const urlPublica = ruta => `https://raw.githubusercontent.com/${enc(con.owner)}/${enc(con.repo)}/${enc(con.rama)}/${enc(ruta)}`;
-async function leerPublico() { // copia pública del archivo; puede tardar unos minutos en mostrar lo último
-  let r;
-  try { r = await fetch(urlPublica(ARCHIVO) + "?v=" + Date.now(), { cache: "no-store" }); }
-  catch { throw new Error("No se pudo llegar a GitHub. Revisa la conexión a internet."); }
-  if (r.status === 404) return { lista: [] };
-  if (!r.ok) throw new Error(`No se pudieron leer los registros (error ${r.status}).`);
-  const lista = await r.json().catch(() => null);
-  if (!Array.isArray(lista)) throw new Error(`El archivo ${ARCHIVO} está dañado.`);
-  return { lista };
-}
-async function leerRegistros() {
-  let f;
-  try { f = await obtener(ARCHIVO); }
-  catch (e) {
-    if (e.status === 404) return { lista: [], sha: undefined };
-    if (!con.token && (e.limite || e.status === 403)) return leerPublico(); // sin token GitHub permite pocas consultas por hora
-    throw e;
-  }
-  let lista;
-  try { lista = JSON.parse(new TextDecoder().decode(await contenido(f))); } catch (e) { if (e.status) throw e; }
-  if (!Array.isArray(lista)) throw new Error(`El archivo ${ARCHIVO} está dañado. No se modificó nada; revísalo en GitHub.`);
-  return { lista, sha: f.sha };
-}
-// Lee la última versión, aplica el cambio y guarda. Si otra persona guardó entremedio, repite.
-async function modificar(cambio, mensaje) {
-  for (let intento = 0; ; intento++) {
-    const { lista, sha } = await leerRegistros();
-    const nueva = cambio(lista);
-    try {
-      await enviar("PUT", ARCHIVO, { message: mensaje, content: aBase64(JSON.stringify(nueva, null, 2) + "\n"), sha });
-      registros = nueva; return;
-    } catch (e) {
-      if (![409, 422].includes(e.status) || intento >= 4) throw e;
-      await new Promise(s => setTimeout(s, 300 * (intento + 1) + Math.random() * 300));
-    }
-  }
-}
-async function subirFoto(f, mensaje) {
-  if (f.subida) return;
-  for (let intento = 0; ; intento++) {
-    try { await enviar("PUT", f.ruta, { message: mensaje, content: f.base64 }); break; }
-    catch (e) {
-      if (e.status === 422 && await obtener(f.ruta).then(() => true, () => false)) break; // ya había quedado subida
-      if (e.status !== 409 || intento >= 4) throw e;
-      await new Promise(s => setTimeout(s, 400 * (intento + 1)));
-    }
-  }
-  f.subida = true;
-}
-
-/* ---------- modo edición ---------- */
-function aplicarModo() {
-  $("nuevo").hidden = !edicion; $("btnSalir").hidden = !edicion; $("btnEdicion").hidden = edicion;
-  $("estado").textContent = edicion ? "Modo edición" : "Solo lectura";
-  if (edicion) $("config").hidden = true; else $("publico").hidden = true;
-  pintar();
-}
-async function conectar(token) {
-  avisar("avisoConfig", "Comprobando el token…"); $("btnConectar").disabled = true;
-  const c = { ...DESTINO, token };
-  try {
-    const info = await api("", {}, c);
-    if (info.permissions && !info.permissions.push) throw new Error("Tu cuenta no puede escribir en este repositorio.");
-    con = { ...c, rama: info.default_branch || "main" }; edicion = true;
-    $("publico").hidden = info.private !== false; avisar("avisoConfig", "");
-    aplicarModo(); await recargar(); return true;
-  } catch (e) { $("config").hidden = false; avisar("avisoConfig", e.message, "error"); return false; }
-  finally { $("btnConectar").disabled = false; }
-}
-$("fConfig").addEventListener("submit", async ev => {
-  ev.preventDefault();
-  const token = $("token").value.trim();
-  if (!await conectar(token)) return;
-  escribir("localStorage", $("recordar").checked ? { token } : {});
-  escribir("sessionStorage", { token });
-  $("token").value = "";
-});
-$("btnEdicion").onclick = () => { $("config").hidden = false; avisar("avisoConfig", ""); $("token").focus(); };
-$("btnCancelar").onclick = () => { $("config").hidden = true; };
-$("btnSalir").onclick = () => {
-  if (ocupado) return;
-  escribir("localStorage", {}); escribir("sessionStorage", {});
-  con = { ...DESTINO, token: "", rama: con.rama }; edicion = false; idPendiente = null; quitarFoto();
-  aplicarModo(); avisar("avisoLista", "Saliste del modo edición y el token se borró de este navegador.", "ok");
-};
 
 /* ---------- imagen ---------- */
 // Reduce la foto y la deja en JPG. Devuelve un data URL.
@@ -336,7 +205,7 @@ async function ponerFoto(archivo) {
   if (!archivo.type.startsWith("image/")) return avisar("aviso", "Ese archivo no es una imagen.", "error");
   try {
     const datos = await comprimir(archivo);
-    foto = { base64: datos.split(",")[1], url: datos, ruta: `${CARPETA_IMG}/${nuevoId()}.jpg`, subida: false };
+    foto = { base64: datos.split(",")[1], url: datos };
     $("previa").src = datos; $("previa").hidden = false; $("btnQuitar").hidden = false;
     $("btnFoto").textContent = "Cambiar imagen"; $("textoFoto").textContent = "Imagen lista para guardar.";
     avisar("aviso", "");
@@ -345,7 +214,7 @@ async function ponerFoto(archivo) {
 }
 function quitarFoto() {
   foto = null; $("previa").hidden = true; $("previa").removeAttribute("src"); $("btnQuitar").hidden = true;
-  $("btnFoto").textContent = "Elegir imagen"; $("textoFoto").textContent = "Arrastra una imagen, pégala con Ctrl+V o elígela.";
+  $("btnFoto").textContent = "Elegir imagen"; $("textoFoto").textContent = "Saca una foto, elígela de la galería o pégala con Ctrl+V.";
 }
 $("btnFoto").onclick = () => $("archivo").click();
 $("btnQuitar").onclick = () => { if (!ocupado) quitarFoto(); };
@@ -364,27 +233,22 @@ $("zona").addEventListener("drop", e => { $("zona").classList.remove("encima"); 
 $("fRegistro").addEventListener("submit", async ev => {
   ev.preventDefault();
   if (ocupado) return;
-  if (!edicion) { $("config").hidden = false; avisar("avisoConfig", "Entra al modo edición para guardar.", "error"); $("token").focus(); return; }
   const v = id => $(id).value.trim();
   for (const id of ["sku", "descripcion", "incidencia"]) if (!v(id)) {
     avisar("aviso", "Completa SKU, descripción e incidencia.", "error"); $(id).focus(); return;
   }
   idPendiente = idPendiente || nuevoId();
-  const f = foto;
   const reg = { id: idPendiente, fecha: v("fecha"), sku: v("sku"), descripcion: v("descripcion"), cantidad: Number(v("cantidad")),
-    asn: v("asn"), incidencia: v("incidencia"),
-    ...Object.fromEntries(CONTEOS.map(([id]) => [id, v(id) || null])),
-    ...Object.fromEntries(ESTADOS.map(([k]) => [k, false])),
-    imagen: f ? f.ruta : null, creado: new Date().toISOString() };
+    asn: v("asn"), incidencia: v("incidencia"), ...Object.fromEntries(CONTEOS.map(([id]) => [id, v(id)])) };
   ocupado = true; $("btnGuardar").disabled = true;
+  avisar("aviso", foto ? "Guardando registro y foto…" : "Guardando registro…");
   try {
-    if (f) { avisar("aviso", "Subiendo imagen…"); await subirFoto(f, `Imagen SKU ${reg.sku}`); }
-    avisar("aviso", "Guardando registro…");
-    await modificar(l => [...l.filter(r => r.id !== reg.id), reg], `Registro SKU ${reg.sku}: ${reg.incidencia}`);
+    const { registro } = await servidor({ accion: "agregar", registro: reg, foto: foto ? foto.base64 : null });
+    actualizarLocal(registro);
     idPendiente = null; quitarFoto();
     for (const id of ["sku", "descripcion", "cantidad", "incidencia", ...CONTEOS.map(c => c[0])]) $(id).value = ""; // fecha y ASN se mantienen
     $("buscar").value = ""; pintar();
-    avisar("aviso", `SKU ${reg.sku} guardado.`, "ok"); $("sku").focus();
+    avisar("aviso", `SKU ${registro.sku} guardado.`, "ok"); $("sku").focus();
   } catch (e) { avisar("aviso", "No se guardó. " + e.message, "error"); }
   finally { ocupado = false; $("btnGuardar").disabled = false; }
 });
@@ -416,46 +280,32 @@ function pintar() {
       }
     }
     for (const [k, nombre] of ESTADOS) {
-      const td = celda("", "centro");
-      if (edicion) {
-        const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!r[k];
-        cb.setAttribute("aria-label", `${nombre}, SKU ${r.sku}`);
-        cb.onchange = () => cambiarEstado(r, k, nombre, cb);
-        td.append(cb);
-      } else { td.textContent = r[k] ? "Sí" : "No"; td.classList.add(r[k] ? "si" : "no"); }
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!r[k];
+      cb.setAttribute("aria-label", `${nombre}, SKU ${r.sku}`);
+      cb.onchange = () => cambiarEstado(r, k, nombre, cb);
+      celda("", "centro").append(cb);
     }
-    const tdFoto = celda(r.imagen || edicion ? "" : "Sin imagen", "junto"), grupo = document.createElement("div"); grupo.className = "fila";
-    if (r.imagen) grupo.append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b)));
-    if (edicion) grupo.append(boton(r.imagen ? "Cambiar foto" : "Agregar foto", `${r.imagen ? "Cambiar" : "Agregar"} la foto del SKU ${r.sku}`, () => elegirFoto(r)));
-    if (grupo.childElementCount) tdFoto.append(grupo);
-    if (edicion) celda("").append(boton("Eliminar", `Eliminar registro del SKU ${r.sku}`, b => eliminar(r, b)));
+    const grupo = document.createElement("div"); grupo.className = "fila";
+    if (r.imagenUrl) grupo.append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b)));
+    grupo.append(boton(r.imagenUrl ? "Cambiar foto" : "Agregar foto", `${r.imagenUrl ? "Cambiar" : "Agregar"} la foto del SKU ${r.sku}`, () => elegirFoto(r)));
+    celda("", "junto").append(grupo);
     return tr;
   }));
   $("tabla").hidden = !lista.length; $("vacio").hidden = !!lista.length;
-  $("thAcciones").hidden = !edicion;
-  if (!cargado) $("vacio").textContent = "Cargando registros…";
-  else $("vacio").textContent = registros.length ? "Ningún registro coincide con la búsqueda." :
-    edicion ? "Aún no hay registros. El primero que guardes aparecerá aquí." : "Aún no hay registros.";
+  $("vacio").textContent = !cargado ? "Cargando registros…" :
+    registros.length ? "Ningún registro coincide con la búsqueda." : "Aún no hay registros. El primero que guardes aparecerá aquí.";
   $("tLista").textContent = registros.length ? `Registros guardados (${registros.length})` : "Registros guardados";
-  $("tipos").replaceChildren(...[...new Set(registros.map(r => r.incidencia))].sort().map(t => new Option(t, t)));
+  $("tipos").replaceChildren(...[...new Set(registros.map(r => r.incidencia).filter(Boolean))].sort().map(t => new Option(t, t)));
 }
 async function cambiarEstado(r, k, nombre, cb) {
   if (ocupado) { cb.checked = !cb.checked; return avisar("avisoLista", "Espera a que termine el guardado anterior.", "error"); }
   const valor = cb.checked; ocupado = true; cb.disabled = true; avisar("avisoLista", "Guardando…");
   try {
-    let existe = false;
-    await modificar(l => l.map(x => x.id !== r.id ? x : (existe = true, { ...x, [k]: valor, [k + "En"]: valor ? new Date().toISOString() : null })),
-      `${valor ? "Marca" : "Desmarca"} ${nombre.toLowerCase()} SKU ${r.sku}`);
-    avisar("avisoLista", existe ? `SKU ${r.sku}: ${nombre.toLowerCase()} ${valor ? "marcado" : "desmarcado"}.` : "Ese registro ya no existe.", existe ? "ok" : "error");
+    const { registro } = await servidor({ accion: "estado", id: r.id, campo: k, valor });
+    actualizarLocal(registro);
+    avisar("avisoLista", `SKU ${r.sku}: ${nombre.toLowerCase()} ${valor ? "marcado" : "desmarcado"}.`, "ok");
   } catch (e) { avisar("avisoLista", "No se guardó. " + e.message, "error"); }
   finally { ocupado = false; pintar(); }
-}
-let cargado = false;
-async function recargar() {
-  avisar("avisoLista", "Cargando registros…");
-  try { registros = (await leerRegistros()).lista; cargado = true; avisar("avisoLista", ""); }
-  catch (e) { avisar("avisoLista", e.message, "error"); }
-  pintar();
 }
 let registroFoto = null; // registro al que se le pone la foto elegida
 function elegirFoto(r) {
@@ -470,43 +320,30 @@ async function cambiarFoto(r, archivo) {
   try {
     let datos;
     try { datos = await comprimir(archivo); } catch { throw new Error("El navegador no pudo abrir esa imagen. Prueba con JPG o PNG."); }
-    const f = { base64: datos.split(",")[1], ruta: `${CARPETA_IMG}/${nuevoId()}.jpg`, subida: false };
     avisar("avisoLista", `Subiendo la foto del SKU ${r.sku}…`);
-    await subirFoto(f, `Imagen SKU ${r.sku}`);
-    let anterior = null, existe = false;
-    await modificar(l => { existe = false; return l.map(x => x.id !== r.id ? x : (existe = true, anterior = x.imagen, { ...x, imagen: f.ruta })); },
-      `Foto del registro SKU ${r.sku}`);
-    if (!existe) throw new Error("Ese registro ya no existe. Presiona Actualizar.");
+    const { registro } = await servidor({ accion: "foto", id: r.id, foto: datos.split(",")[1] });
+    actualizarLocal(registro);
     avisar("avisoLista", `Foto del SKU ${r.sku} guardada.`, "ok");
-    if (anterior && anterior !== f.ruta) try { // la foto reemplazada se borra; queda en el historial del repositorio
-      await enviar("DELETE", anterior, { message: `Elimina imagen anterior SKU ${r.sku}`, sha: (await obtener(anterior)).sha });
-    } catch {}
   } catch (e) { avisar("avisoLista", "No se guardó la foto. " + e.message, "error"); }
   finally { ocupado = false; registroFoto = null; pintar(); }
+}
+async function recargar() {
+  avisar("avisoLista", "Cargando registros…");
+  try { registros = (await servidor()).registros; cargado = true; avisar("avisoLista", ""); }
+  catch (e) { avisar("avisoLista", e.message, "error"); }
+  pintar();
 }
 async function verFoto(r, b) {
   b.disabled = true; avisar("avisoLista", "");
   try {
-    const url = edicion ? URL.createObjectURL(new Blob([await contenido(await obtener(r.imagen))], { type: "image/jpeg" })) : urlPublica(r.imagen);
-    $("visorImg").src = url;
-    if (!edicion) await $("visorImg").decode().catch(() => { throw new Error("La imagen aún no está disponible. Prueba en unos minutos."); }); $("visorImg").alt = `Imagen del SKU ${r.sku}: ${r.incidencia}`; $("visor").showModal();
-  } catch (e) { avisar("avisoLista", "No se pudo abrir la imagen. " + e.message, "error"); }
+    $("visorImg").src = r.imagenUrl;
+    await $("visorImg").decode().catch(() => { throw new Error("No se pudo abrir la imagen. Prueba en unos minutos."); });
+    $("visorImg").alt = `Imagen del SKU ${r.sku}: ${r.incidencia}`; $("visor").showModal();
+  } catch (e) { avisar("avisoLista", e.message, "error"); }
   finally { b.disabled = false; }
 }
 $("btnCerrar").onclick = () => $("visor").close();
-$("visor").addEventListener("close", () => { if ($("visorImg").src.startsWith("blob:")) URL.revokeObjectURL($("visorImg").src); $("visorImg").removeAttribute("src"); });
-async function eliminar(r, b) {
-  if (ocupado || !confirm(`¿Eliminar el registro del SKU ${r.sku} (${r.incidencia})?`)) return;
-  ocupado = true; b.disabled = true; avisar("avisoLista", "Eliminando…");
-  try {
-    await modificar(l => l.filter(x => x.id !== r.id), `Elimina registro SKU ${r.sku}`);
-    pintar(); avisar("avisoLista", "Registro eliminado.", "ok");
-    if (r.imagen) try {
-      await enviar("DELETE", r.imagen, { message: `Elimina imagen SKU ${r.sku}`, sha: (await obtener(r.imagen)).sha });
-    } catch (e) { if (e.status !== 404) avisar("avisoLista", `Registro eliminado, pero su imagen quedó en ${r.imagen}.`, "error"); }
-  } catch (e) { avisar("avisoLista", "No se eliminó. " + e.message, "error"); b.disabled = false; }
-  finally { ocupado = false; }
-}
+$("visor").addEventListener("close", () => $("visorImg").removeAttribute("src"));
 $("buscar").oninput = pintar;
 $("btnRecargar").onclick = recargar;
 $("btnCsv").onclick = () => {
@@ -520,7 +357,7 @@ $("btnCsv").onclick = () => {
   const filas = [["Fecha", "SKU", "Descripción", "Cantidad", "ASN", "Incidencia", ...CONTEOS.map(c => c[1]), "Inner cuadra", "Master cuadra", ...ESTADOS.map(e => e[1]), "Imagen"].join(";"),
     ...lista.map(r => [txt(fechaCL(r.fecha)), cod(r.sku), txt(r.descripcion), Number(r.cantidad) || 0, cod(r.asn), txt(r.incidencia),
       ...CONTEOS.map(c => cod(conteo(r[c[0]]) ?? "")), txt(estado(r, "inner")), txt(estado(r, "master")),
-      ...ESTADOS.map(([k]) => txt(r[k] ? "Sí" : "No")), txt(r.imagen)].join(";"))];
+      ...ESTADOS.map(([k]) => txt(r[k] ? "Sí" : "No")), txt(r.imagen ? "https://drive.google.com/file/d/" + r.imagen + "/view" : "")].join(";"))];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["\ufeff" + filas.join("\r\n")], { type: "text/csv;charset=utf-8" }));
   a.download = `incidencias-${hoy()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -528,10 +365,8 @@ $("btnCsv").onclick = () => {
 
 /* ---------- inicio ---------- */
 $("fecha").value = hoy();
-(async () => {
-  const token = leer("sessionStorage").token || leer("localStorage").token;
-  if (!(token && await conectar(token))) await recargar();
-})();
+quitarFoto();
+recargar();
 </script>
 </body>
 </html>
