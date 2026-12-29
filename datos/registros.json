@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "id": "my8tlthk-ab4bb511",
+    "fecha": "2026-12-29",
+    "sku": "3230254000014",
+    "descripcion": "BATA TOALLA L/XL, 0000, 0001",
+    "cantidad": 900,
+    "asn": "180101846",
+    "incidencia": "INNER SIN ETIQUETA",
+    "innerRecibido": "NO TIENE",
+    "masterRecibido": "23230254000018",
+    "innerSistema": "13230254000011",
+    "masterSistema": "23230254000018",
+    "validado": false,
+    "revisado": false,
+    "subido": false,
+    "imagen": "imagenes/my8tlm7n-0cdcbe18.jpg",
+    "creado": "2026-12-29T14:47:45.800Z"
+  }
+]
