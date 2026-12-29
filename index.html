@@ -54,6 +54,9 @@ td.descuadre{background:#fbe3df;color:var(--error);font-weight:700}
 .leyenda span{display:inline-block;width:12px;height:12px;background:#fbe3df;border:1px solid var(--error);vertical-align:-1px;margin-right:4px}
 td button{min-height:36px;padding:4px 11px;font-size:.88rem}
 .vacio{padding:26px 0 8px;color:var(--suave)}
+footer{max-width:1180px;margin:0 auto;padding:0 20px 28px;text-align:right}
+button.discreto{background:transparent;border:0;color:var(--suave);text-decoration:underline;font-weight:400;font-size:.88rem;min-height:36px;padding:4px 6px}
+button.discreto:hover{background:transparent;color:var(--tinta)}
 dialog{border:0;border-radius:6px;padding:16px;max-width:min(94vw,1000px)}
 dialog::backdrop{background:rgba(15,20,18,.75)}
 dialog img{display:block;max-width:100%;max-height:75vh;margin:0 auto 12px}
@@ -65,18 +68,17 @@ li{margin-bottom:5px}
 <body>
 <header><div>
   <h1>Registro de incidencias</h1>
-  <div class="conexion"><span id="estado">Sin conectar</span><button type="button" id="btnConfig">Conexión</button></div>
+  <div class="conexion"><span id="estado">Solo lectura</span><button type="button" id="btnSalir" hidden>Salir del modo edición</button></div>
 </div></header>
 
 <main>
-<section id="config" aria-labelledby="tConfig">
-  <h2 id="tConfig">Conectar con GitHub</h2>
+<section id="config" aria-labelledby="tConfig" hidden>
+  <h2 id="tConfig">Modo edición</h2>
+  <p class="nota">Solo hace falta para guardar o eliminar registros. Para verlos no se necesita.</p>
   <form id="fConfig" autocomplete="off">
-    <label class="campo c2">Usuario u organización<input id="owner" required autocapitalize="none" spellcheck="false"></label>
-    <label class="campo c2">Repositorio<input id="repo" required autocapitalize="none" spellcheck="false"></label>
     <label class="campo c4">Token de acceso<input id="token" type="password" required autocomplete="off" spellcheck="false"></label>
-    <label class="c4"><input type="checkbox" id="recordar"> Recordar el token en este navegador (solo en un equipo de uso personal)</label>
-    <div class="c4 fila"><button class="principal" id="btnConectar">Conectar</button><button type="button" id="btnOlvidar">Borrar token guardado</button></div>
+    <label class="c4"><input type="checkbox" id="recordar" checked> Recordar el token en este navegador (solo en tu equipo personal)</label>
+    <div class="c4 fila"><button class="principal" id="btnConectar">Entrar</button><button type="button" id="btnCancelar">Cancelar</button></div>
     <p class="aviso c4" id="avisoConfig" role="status"></p>
   </form>
   <details>
@@ -84,8 +86,8 @@ li{margin-bottom:5px}
     <ol>
       <li>En GitHub abre Settings, Developer settings, Personal access tokens, Fine-grained tokens.</li>
       <li>Presiona Generate new token y ponle una fecha de vencimiento.</li>
-      <li>En Repository access elige Only select repositories y marca solo este repositorio.</li>
-      <li>En Permissions agrega Contents con acceso Read and write.</li>
+      <li>En Repository access elige Only select repositories y marca el repositorio incidencias.</li>
+      <li>Más abajo, en Permissions, abre Repository permissions, busca Contents y elige Read and write.</li>
       <li>Genera el token, cópialo y pégalo arriba.</li>
     </ol>
   </details>
@@ -93,7 +95,7 @@ li{margin-bottom:5px}
 
 <p class="alerta" id="publico" hidden>Este repositorio es público: cualquier persona puede ver los datos y las fotos que guardes. Si son datos internos, usa uno privado.</p>
 
-<section aria-labelledby="tNuevo">
+<section id="nuevo" aria-labelledby="tNuevo" hidden>
   <h2 id="tNuevo">Nuevo registro</h2>
   <form id="fRegistro" autocomplete="off">
     <label class="campo">Fecha<input id="fecha" type="date" required></label>
@@ -129,13 +131,15 @@ li{margin-bottom:5px}
   </div>
   <p class="aviso" id="avisoLista" role="status"></p>
   <div class="tabla" id="tabla" hidden><table>
-    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th class="num">Inner recibido</th><th class="num">Master recibido</th><th class="num">Inner en sistema</th><th class="num">Master en sistema</th><th>Imagen</th><th><span hidden>Acciones</span></th></tr></thead>
+    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th class="num">Inner recibido</th><th class="num">Master recibido</th><th class="num">Inner en sistema</th><th class="num">Master en sistema</th><th>Imagen</th><th id="thAcciones" hidden><span class="oculto">Acciones</span></th></tr></thead>
     <tbody id="filas"></tbody>
   </table>
   <p class="leyenda"><span aria-hidden="true"></span>En rojo: lo que hay en sistema no cuadra con lo recibido.</p></div>
-  <p class="vacio" id="vacio">Conecta tu repositorio para ver los registros.</p>
+  <p class="vacio" id="vacio">Cargando registros…</p>
 </section>
 </main>
+
+<footer><button type="button" class="discreto" id="btnEdicion">Modo edición</button></footer>
 
 <dialog id="visor"><img id="visorImg" alt=""><button type="button" id="btnCerrar">Cerrar</button></dialog>
 
@@ -152,7 +156,12 @@ const noCuadra = (r, tipo) => { const a = conteo(r[tipo + "Recibido"]), b = cont
 
 const $ = id => document.getElementById(id);
 const CLAVE = "registro-incidencias";
-let con = null;        // {owner, repo, token, rama}
+// Repositorio donde viven los datos: se deduce de la dirección de GitHub Pages
+const pagesHost = location.hostname.match(/^([^.]+)\.github\.io$/i), carpetaPages = location.pathname.split("/").filter(Boolean)[0];
+const DESTINO = pagesHost && carpetaPages && !carpetaPages.includes(".")
+  ? { owner: pagesHost[1], repo: decodeURIComponent(carpetaPages) } : { owner: "marceloarriazax-stack", repo: "incidencias" };
+let con = { ...DESTINO, token: "", rama: "main" };
+let edicion = false;   // con token válido se puede guardar y eliminar
 let registros = [];
 let foto = null;       // {base64, url, ruta, subida}
 let idPendiente = null; // se conserva si falla, para no duplicar al reintentar
@@ -179,18 +188,18 @@ async function api(ruta, opciones = {}, c = con) {
   try {
     r = await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}${ruta}`, {
       ...opciones, cache: "no-store",
-      headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + c.token }
+      headers: { Accept: "application/vnd.github+json", ...(c.token && { Authorization: "Bearer " + c.token }) }
     });
   } catch { throw new Error("No se pudo llegar a GitHub. Revisa la conexión a internet."); }
   if (r.ok) return r.json();
   const detalle = (await r.json().catch(() => ({}))).message || "";
   const e = new Error(
     r.status === 401 ? "El token no es válido o venció. Crea uno nuevo y vuelve a conectar." :
-    r.status === 403 && /rate limit/i.test(detalle) ? "GitHub limitó las solicitudes. Espera unos minutos y reintenta." :
+    r.status === 403 && /rate limit/i.test(detalle) ? "GitHub limitó las consultas. Espera unos minutos y presiona Actualizar." :
     r.status === 403 ? "El token no tiene permiso. Necesita Contents con Read and write en este repositorio." :
     r.status === 404 ? "No se encontró. Revisa el usuario, el repositorio y que el token tenga acceso a él." :
     `GitHub respondió con error ${r.status}. ${detalle}`);
-  e.status = r.status; throw e;
+  e.status = r.status; e.limite = /rate limit/i.test(detalle); throw e;
 }
 const enc = p => p.split("/").map(encodeURIComponent).join("/");
 const obtener = ruta => api(`/contents/${enc(ruta)}?ref=${encodeURIComponent(con.rama)}`);
@@ -199,10 +208,25 @@ const enviar = (metodo, ruta, cuerpo) =>
 async function contenido(f) { // sobre 1 MB GitHub no incluye el contenido y hay que pedir el blob
   return aBytes(f.encoding === "base64" && f.content ? f.content : (await api("/git/blobs/" + f.sha)).content);
 }
+const urlPublica = ruta => `https://raw.githubusercontent.com/${enc(con.owner)}/${enc(con.repo)}/${enc(con.rama)}/${enc(ruta)}`;
+async function leerPublico() { // copia pública del archivo; puede tardar unos minutos en mostrar lo último
+  let r;
+  try { r = await fetch(urlPublica(ARCHIVO) + "?v=" + Date.now(), { cache: "no-store" }); }
+  catch { throw new Error("No se pudo llegar a GitHub. Revisa la conexión a internet."); }
+  if (r.status === 404) return { lista: [] };
+  if (!r.ok) throw new Error(`No se pudieron leer los registros (error ${r.status}).`);
+  const lista = await r.json().catch(() => null);
+  if (!Array.isArray(lista)) throw new Error(`El archivo ${ARCHIVO} está dañado.`);
+  return { lista };
+}
 async function leerRegistros() {
   let f;
   try { f = await obtener(ARCHIVO); }
-  catch (e) { if (e.status === 404) return { lista: [], sha: undefined }; throw e; }
+  catch (e) {
+    if (e.status === 404) return { lista: [], sha: undefined };
+    if (!con.token && (e.limite || e.status === 403)) return leerPublico(); // sin token GitHub permite pocas consultas por hora
+    throw e;
+  }
   let lista;
   try { lista = JSON.parse(new TextDecoder().decode(await contenido(f))); } catch (e) { if (e.status) throw e; }
   if (!Array.isArray(lista)) throw new Error(`El archivo ${ARCHIVO} está dañado. No se modificó nada; revísalo en GitHub.`);
@@ -235,35 +259,40 @@ async function subirFoto(f, mensaje) {
   f.subida = true;
 }
 
-/* ---------- conexión ---------- */
-async function conectar(c) {
-  avisar("avisoConfig", "Conectando…"); $("btnConectar").disabled = true;
+/* ---------- modo edición ---------- */
+function aplicarModo() {
+  $("nuevo").hidden = !edicion; $("btnSalir").hidden = !edicion; $("btnEdicion").hidden = edicion;
+  $("estado").textContent = edicion ? "Modo edición" : "Solo lectura";
+  if (edicion) $("config").hidden = true; else $("publico").hidden = true;
+  pintar();
+}
+async function conectar(token) {
+  avisar("avisoConfig", "Comprobando el token…"); $("btnConectar").disabled = true;
+  const c = { ...DESTINO, token };
   try {
     const info = await api("", {}, c);
     if (info.permissions && !info.permissions.push) throw new Error("Tu cuenta no puede escribir en este repositorio.");
-    con = { ...c, rama: info.default_branch || "main" };
-    $("estado").textContent = `${c.owner}/${c.repo}`;
-    $("publico").hidden = info.private !== false;
-    $("config").hidden = true; avisar("avisoConfig", "");
-    await recargar(); return true;
+    con = { ...c, rama: info.default_branch || "main" }; edicion = true;
+    $("publico").hidden = info.private !== false; avisar("avisoConfig", "");
+    aplicarModo(); await recargar(); return true;
   } catch (e) { $("config").hidden = false; avisar("avisoConfig", e.message, "error"); return false; }
   finally { $("btnConectar").disabled = false; }
 }
 $("fConfig").addEventListener("submit", async ev => {
   ev.preventDefault();
-  const c = { owner: $("owner").value.trim(), repo: $("repo").value.trim(), token: $("token").value.trim() };
-  if (!await conectar(c)) return;
-  const recordar = $("recordar").checked;
-  escribir("localStorage", { owner: c.owner, repo: c.repo, ...(recordar && { token: c.token }) });
-  escribir("sessionStorage", { token: c.token });
+  const token = $("token").value.trim();
+  if (!await conectar(token)) return;
+  escribir("localStorage", $("recordar").checked ? { token } : {});
+  escribir("sessionStorage", { token });
+  $("token").value = "";
 });
-$("btnConfig").onclick = () => { $("config").hidden = !$("config").hidden; };
-$("btnOlvidar").onclick = () => {
-  const { owner, repo } = leer("localStorage");
-  escribir("localStorage", { owner, repo }); escribir("sessionStorage", {});
-  $("token").value = ""; $("recordar").checked = false;
-  con = null; registros = []; pintar(); $("publico").hidden = true;
-  $("estado").textContent = "Sin conectar"; avisar("avisoConfig", "Token borrado de este navegador.", "ok");
+$("btnEdicion").onclick = () => { $("config").hidden = false; avisar("avisoConfig", ""); $("token").focus(); };
+$("btnCancelar").onclick = () => { $("config").hidden = true; };
+$("btnSalir").onclick = () => {
+  if (ocupado) return;
+  escribir("localStorage", {}); escribir("sessionStorage", {});
+  con = { ...DESTINO, token: "", rama: con.rama }; edicion = false; idPendiente = null; quitarFoto();
+  aplicarModo(); avisar("avisoLista", "Saliste del modo edición y el token se borró de este navegador.", "ok");
 };
 
 /* ---------- imagen ---------- */
@@ -308,7 +337,7 @@ $("zona").addEventListener("drop", e => { $("zona").classList.remove("encima"); 
 $("fRegistro").addEventListener("submit", async ev => {
   ev.preventDefault();
   if (ocupado) return;
-  if (!con) { $("config").hidden = false; avisar("aviso", "Primero conecta tu repositorio.", "error"); $("owner").focus(); return; }
+  if (!edicion) { $("config").hidden = false; avisar("avisoConfig", "Entra al modo edición para guardar.", "error"); $("token").focus(); return; }
   const v = id => $(id).value.trim();
   for (const id of ["sku", "descripcion", "incidencia"]) if (!v(id)) {
     avisar("aviso", "Completa SKU, descripción e incidencia.", "error"); $(id).focus(); return;
@@ -363,32 +392,35 @@ function pintar() {
       }
     }
     if (r.imagen) celda("").append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b))); else celda("Sin imagen", "junto");
-    celda("").append(boton("Eliminar", `Eliminar registro del SKU ${r.sku}`, b => eliminar(r, b)));
+    if (edicion) celda("").append(boton("Eliminar", `Eliminar registro del SKU ${r.sku}`, b => eliminar(r, b)));
     return tr;
   }));
   $("tabla").hidden = !lista.length; $("vacio").hidden = !!lista.length;
-  $("vacio").textContent = !con ? "Conecta tu repositorio para ver los registros." :
-    registros.length ? "Ningún registro coincide con la búsqueda." : "Aún no hay registros. El primero que guardes aparecerá aquí.";
+  $("thAcciones").hidden = !edicion;
+  if (!cargado) $("vacio").textContent = "Cargando registros…";
+  else $("vacio").textContent = registros.length ? "Ningún registro coincide con la búsqueda." :
+    edicion ? "Aún no hay registros. El primero que guardes aparecerá aquí." : "Aún no hay registros.";
   $("tLista").textContent = registros.length ? `Registros guardados (${registros.length})` : "Registros guardados";
   $("tipos").replaceChildren(...[...new Set(registros.map(r => r.incidencia))].sort().map(t => new Option(t, t)));
 }
+let cargado = false;
 async function recargar() {
-  if (!con) return avisar("avisoLista", "Primero conecta tu repositorio.", "error");
   avisar("avisoLista", "Cargando registros…");
-  try { registros = (await leerRegistros()).lista; avisar("avisoLista", ""); }
+  try { registros = (await leerRegistros()).lista; cargado = true; avisar("avisoLista", ""); }
   catch (e) { avisar("avisoLista", e.message, "error"); }
   pintar();
 }
 async function verFoto(r, b) {
   b.disabled = true; avisar("avisoLista", "");
   try {
-    const url = URL.createObjectURL(new Blob([await contenido(await obtener(r.imagen))], { type: "image/jpeg" }));
-    $("visorImg").src = url; $("visorImg").alt = `Imagen del SKU ${r.sku}: ${r.incidencia}`; $("visor").showModal();
+    const url = edicion ? URL.createObjectURL(new Blob([await contenido(await obtener(r.imagen))], { type: "image/jpeg" })) : urlPublica(r.imagen);
+    $("visorImg").src = url;
+    if (!edicion) await $("visorImg").decode().catch(() => { throw new Error("La imagen aún no está disponible. Prueba en unos minutos."); }); $("visorImg").alt = `Imagen del SKU ${r.sku}: ${r.incidencia}`; $("visor").showModal();
   } catch (e) { avisar("avisoLista", "No se pudo abrir la imagen. " + e.message, "error"); }
   finally { b.disabled = false; }
 }
 $("btnCerrar").onclick = () => $("visor").close();
-$("visor").addEventListener("close", () => { URL.revokeObjectURL($("visorImg").src); $("visorImg").removeAttribute("src"); });
+$("visor").addEventListener("close", () => { if ($("visorImg").src.startsWith("blob:")) URL.revokeObjectURL($("visorImg").src); $("visorImg").removeAttribute("src"); });
 async function eliminar(r, b) {
   if (ocupado || !confirm(`¿Eliminar el registro del SKU ${r.sku} (${r.incidencia})?`)) return;
   ocupado = true; b.disabled = true; avisar("avisoLista", "Eliminando…");
@@ -421,15 +453,10 @@ $("btnCsv").onclick = () => {
 
 /* ---------- inicio ---------- */
 $("fecha").value = hoy();
-{
-  const g = leer("localStorage"), token = leer("sessionStorage").token || g.token;
-  // Abierta desde usuario.github.io/repositorio: usuario y repositorio se rellenan solos
-  const pages = location.hostname.match(/^([^.]+)\.github\.io$/i), carpeta = location.pathname.split("/").filter(Boolean)[0];
-  if (pages && carpeta && !carpeta.includes(".") && !(g.owner && g.repo)) { g.owner = pages[1]; g.repo = decodeURIComponent(carpeta); }
-  $("owner").value = g.owner || ""; $("repo").value = g.repo || "";
-  $("token").value = token || ""; $("recordar").checked = !!g.token;
-  if (g.owner && g.repo && token) conectar({ owner: g.owner, repo: g.repo, token });
-}
+(async () => {
+  const token = leer("sessionStorage").token || leer("localStorage").token;
+  if (!(token && await conectar(token))) await recargar();
+})();
 </script>
 </body>
 </html>
