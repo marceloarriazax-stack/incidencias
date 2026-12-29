@@ -11,7 +11,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
 header{background:var(--tinta);color:#fff;border-bottom:5px solid var(--acento)}
-header>div,main{max-width:1900px;margin:0 auto;padding:16px 20px}
+header>div,main{max-width:1900px;margin:0 auto;padding:14px 14px}
 header>div{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
 h1{font-size:1.3rem;margin:0}
 h2{font-size:1.1rem;margin:0}
@@ -47,11 +47,16 @@ table{border-collapse:collapse;width:100%;font-size:.84rem;line-height:1.3}
 th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--linea);vertical-align:middle}
 th{font-size:.78rem;color:var(--suave);white-space:normal;vertical-align:bottom}
 td{overflow-wrap:break-word}
-td.ancha{min-width:150px}
+td.ancha{min-width:130px}
+.dos div{white-space:nowrap;padding:1px 3px;border-radius:3px}
+.et{color:var(--suave);font-size:.72rem;display:inline-block;width:2.7em}
+.dos div.descuadre{background:#fbe3df;color:var(--error);font-weight:700}
+.estados{display:flex;flex-direction:column;gap:3px}
+.chk{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:.8rem;cursor:pointer}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 td.junto{white-space:nowrap}
 td.centro,th.centro{text-align:center}
-td input[type=checkbox]{width:22px;height:22px;margin:0;cursor:pointer;accent-color:var(--ok)}
+td input[type=checkbox]{width:19px;height:19px;margin:0;cursor:pointer;accent-color:var(--ok)}
 .si{color:var(--ok);font-weight:700}.no{color:var(--suave)}
 td.descuadre{background:#fbe3df;color:var(--error);font-weight:700}
 .oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -96,7 +101,7 @@ td .fila{gap:4px;flex-direction:column;align-items:stretch}
 <main>
 
 
-<section id="nuevo" class="angosta" aria-labelledby="tNuevo">
+<section id="nuevo" aria-labelledby="tNuevo">
   <h2 id="tNuevo">Nuevo registro</h2>
   <form id="fRegistro" autocomplete="off">
     <label class="campo">Fecha<input id="fecha" type="date" required></label>
@@ -132,7 +137,7 @@ td .fila{gap:4px;flex-direction:column;align-items:stretch}
   </div>
   <p class="aviso" id="avisoLista" role="status"></p>
   <div class="tabla" id="tabla" hidden><table>
-    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th>Inner recibido</th><th>Master recibido</th><th>Inner en sistema</th><th>Master en sistema</th><th class="centro">Validado</th><th class="centro">Revisado</th><th class="centro">Subido</th><th>Imagen</th></tr></thead>
+    <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th>Inner</th><th>Master</th><th>Estado</th><th>Imagen</th></tr></thead>
     <tbody id="filas"></tbody>
   </table>
   <p class="leyenda"><span aria-hidden="true"></span>En rojo: lo que hay en sistema no cuadra con lo recibido.</p></div>
@@ -274,21 +279,27 @@ function pintar() {
       const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-label", etiqueta); b.onclick = () => fn(b); return b;
     };
     celda(fechaCL(r.fecha), "junto"); celda(r.sku); celda(r.descripcion, "ancha"); celda(r.cantidad, "num"); celda(r.asn); celda(r.incidencia, "ancha");
-    for (const [id] of CONTEOS) {
-      const td = celda(conteo(r[id]) ?? "", "junto");
-      if (id.endsWith("Sistema") && noCuadra(r, id.replace("Sistema", ""))) {
-        td.classList.add("descuadre");
-        const tipo = id.startsWith("inner") ? "inner" : "master";
-        td.title = `No cuadra con el ${tipo} recibido (${conteo(r[tipo + "Recibido"])})`;
-        const sr = document.createElement("span"); sr.className = "oculto"; sr.textContent = " (no cuadra con lo recibido)"; td.append(sr);
+    for (const tipo of ["inner", "master"]) { // recibido y en sistema juntos, uno sobre otro
+      const td = celda("", "dos");
+      for (const [sufijo, et, nombre] of [["Recibido", "Rec.", "recibido"], ["Sistema", "Sist.", "en sistema"]]) {
+        const div = document.createElement("div"), e = document.createElement("span");
+        e.className = "et"; e.textContent = et; e.title = nombre; div.append(e, conteo(r[tipo + sufijo]) ?? "—");
+        if (sufijo === "Sistema" && noCuadra(r, tipo)) {
+          div.className = "descuadre"; div.title = `No cuadra con el ${tipo} recibido`;
+          const sr = document.createElement("span"); sr.className = "oculto"; sr.textContent = " (no cuadra con lo recibido)"; div.append(sr);
+        }
+        td.append(div);
       }
     }
+    const caja = document.createElement("div"); caja.className = "estados";
     for (const [k, nombre] of ESTADOS) {
+      const lab = document.createElement("label"); lab.className = "chk";
       const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!r[k];
       cb.setAttribute("aria-label", `${nombre}, SKU ${r.sku}`);
       cb.onchange = () => cambiarEstado(r, k, nombre, cb);
-      celda("", "centro").append(cb);
+      lab.append(cb, nombre); caja.append(lab);
     }
+    celda("").append(caja);
     const grupo = document.createElement("div"); grupo.className = "fila";
     if (r.imagenUrl) grupo.append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b)));
     grupo.append(boton(r.imagenUrl ? "Cambiar foto" : "Agregar foto", `${r.imagenUrl ? "Cambiar" : "Agregar"} la foto del SKU ${r.sku}`, () => elegirFoto(r)));
