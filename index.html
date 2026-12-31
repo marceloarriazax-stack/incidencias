@@ -10,7 +10,11 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
-header{background:var(--tinta);color:#fff;border-bottom:5px solid var(--acento)}
+header{background:var(--tinta);color:#fff;border-bottom:5px solid var(--acento);position:relative}
+#btnOculto{position:absolute;top:0;right:0;width:25%;height:100%;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:transparent;cursor:default;opacity:0}
+#btnOculto:hover{background:transparent}
+#btnOculto:focus-visible{opacity:1;outline:3px solid var(--acento);outline-offset:-3px}
+body:not(.edicion) .soloEdicion{display:none!important}
 header>div,main{max-width:1900px;margin:0 auto;padding:14px 14px}
 header>div{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
 h1{font-size:1.3rem;margin:0}
@@ -97,12 +101,12 @@ td .fila{gap:4px;flex-direction:column;align-items:stretch}
 <header><div>
   <h1>Registro de incidencias</h1>
   
-</div></header>
+</div><button type="button" id="btnOculto" aria-label="Mostrar u ocultar el registro de incidencias"></button></header>
 
 <main>
 
 
-<section id="nuevo" aria-labelledby="tNuevo">
+<section id="nuevo" class="soloEdicion" aria-labelledby="tNuevo">
   <h2 id="tNuevo">Nuevo registro</h2>
   <form id="fRegistro" autocomplete="off">
     <label class="campo">Fecha<input id="fecha" type="date" required></label>
@@ -303,7 +307,9 @@ function pintar() {
     celda("").append(caja);
     const grupo = document.createElement("div"); grupo.className = "fila";
     if (r.imagenUrl) grupo.append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b)));
-    grupo.append(boton(r.imagenUrl ? "Cambiar foto" : "Agregar foto", `${r.imagenUrl ? "Cambiar" : "Agregar"} la foto del SKU ${r.sku}`, () => elegirFoto(r)));
+    else { const t = document.createElement("span"); t.className = "nota"; t.textContent = "Sin foto"; grupo.append(t); }
+    const bFoto = boton(r.imagenUrl ? "Cambiar foto" : "Agregar foto", `${r.imagenUrl ? "Cambiar" : "Agregar"} la foto del SKU ${r.sku}`, () => elegirFoto(r));
+    bFoto.classList.add("soloEdicion"); grupo.append(bFoto);
     celda("", "junto").append(grupo);
     return tr;
   }));
@@ -378,6 +384,10 @@ $("btnCsv").onclick = () => {
   a.href = URL.createObjectURL(new Blob(["\ufeff" + filas.join("\r\n")], { type: "text/csv;charset=utf-8" }));
   a.download = `incidencias-${hoy()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
+
+/* ---------- controles ocultos ---------- */
+// Un botón invisible arriba a la derecha muestra u oculta el formulario y los botones de foto
+$("btnOculto").onclick = () => document.body.classList.toggle("edicion");
 
 /* ---------- inicio ---------- */
 $("fecha").value = hoy();
