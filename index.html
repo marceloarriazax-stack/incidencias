@@ -95,11 +95,54 @@ td .fila{gap:4px;flex-direction:column;align-items:stretch}
   td button{min-height:42px;font-size:.88rem}
   td button{min-height:42px}
 }
+
+/* ---------- diseño ---------- */
+:root{--negro:#16191a;--rojo:#c0392b;--amarillo:#e0a100;--verde:#1f8a4c}
+body{background:#e9ebea}
+header{background:var(--negro);border-bottom:0}
+header::after{content:"";display:block;height:10px;background:repeating-linear-gradient(-45deg,var(--acento) 0 14px,var(--negro) 14px 28px)}
+header>div{padding-top:18px;padding-bottom:16px}
+h1{font-size:1.55rem;letter-spacing:.02em;display:flex;align-items:center;gap:12px}
+h1 .marca{display:inline-grid;place-items:center;width:38px;height:38px;background:var(--acento);color:var(--negro);border-radius:6px;font-size:1.3rem;font-weight:800}
+h1 small{display:block;font-size:.8rem;font-weight:400;color:#b9c1be;letter-spacing:0}
+h2{font-size:1.15rem;border-left:5px solid var(--acento);padding-left:10px}
+section{border:0;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 4px 14px rgba(0,0,0,.05)}
+.resumen{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:0;background:transparent;box-shadow:none}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:0;padding:14px 16px;border:0;border-radius:10px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08);text-align:left;border-top:5px solid var(--c,var(--linea))}
+.tile:hover{background:#fafbfa}
+.tile b{font-size:2rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{font-size:.82rem;font-weight:600;color:var(--suave);text-transform:uppercase;letter-spacing:.04em}
+.tile[aria-pressed=true]{background:var(--negro);color:#fff;box-shadow:0 0 0 3px var(--acento)}
+.tile[aria-pressed=true] span{color:#d3d9d7}
+.tile[aria-pressed=true] b{color:var(--acento)}
+.estadoLeyenda{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--suave);font-size:.84rem;margin:12px 0 0}
+.estadoLeyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table{font-size:.88rem}
+th{text-transform:uppercase;letter-spacing:.04em;font-size:.72rem;background:#f4f5f4;padding-top:9px;padding-bottom:9px}
+tbody tr:hover td{background:#fafbf6}
+tbody tr td:first-child{box-shadow:inset 6px 0 0 var(--est,transparent);padding-left:14px}
+tr.est-rojo{--est:var(--rojo)}tr.est-amarillo{--est:var(--amarillo)}tr.est-verde{--est:var(--verde)}
+td.sku{font-weight:700;white-space:nowrap}
+.mini{display:block;padding:0;border:0;min-height:0;background:none;border-radius:6px;overflow:hidden;width:64px;height:64px;box-shadow:0 0 0 1px var(--linea)}
+.mini img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .15s}
+.mini:hover img{transform:scale(1.08)}
+.sinfoto{display:grid;place-items:center;width:64px;height:64px;border:1px dashed #a9b2af;border-radius:6px;color:var(--suave);font-size:.72rem;text-align:center}
+td .fila{align-items:center}
+dialog{border-radius:10px}
+@media(max-width:1100px){.resumen{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+  h1{font-size:1.25rem}
+  .resumen{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tile{padding:10px 12px}.tile b{font-size:1.6rem}
+  .tabla tr{border:0;border-left:7px solid var(--est,var(--linea));box-shadow:0 1px 3px rgba(0,0,0,.1);background:#fff}
+  tbody tr td:first-child{box-shadow:none;padding-left:0}
+  .mini,.sinfoto{width:84px;height:84px}
+}
 </style>
 </head>
 <body>
 <header><div>
-  <h1>Registro de incidencias</h1>
+  <h1><span class="marca" aria-hidden="true">!</span><span>Registro de incidencias<small>Recepción de bodega</small></span></h1>
   
 </div><button type="button" id="btnOculto" aria-label="Mostrar u ocultar el registro de incidencias"></button></header>
 
@@ -122,13 +165,22 @@ td .fila{gap:4px;flex-direction:column;align-items:stretch}
     <div class="foto c4" id="zona">
       <img id="previa" alt="Vista previa de la imagen" hidden>
       <div>
-        <p id="textoFoto">Arrastra una imagen, pégala con Ctrl+V o elígela.</p>
+        <p id="textoFoto">Saca una foto, elígela de la galería o pégala con Ctrl+V.</p>
         <div class="fila"><button type="button" id="btnFoto">Elegir imagen</button><button type="button" id="btnQuitar" hidden>Quitar</button></div>
         <input type="file" id="archivo" accept="image/*" hidden>
       </div>
     </div>
     <div class="c4 fila"><button class="principal" id="btnGuardar">Guardar</button><p class="aviso" id="aviso" role="status"></p></div>
   </form>
+</section>
+
+<section class="resumen" aria-label="Resumen y filtros">
+  <button type="button" class="tile" data-filtro="todos" aria-pressed="true" style="--c:var(--negro)"><b id="nTodos">0</b><span>Total</span></button>
+  <button type="button" class="tile" data-filtro="porValidar" aria-pressed="false" style="--c:var(--rojo)"><b id="nPorValidar">0</b><span>Por validar</span></button>
+  <button type="button" class="tile" data-filtro="porRevisar" aria-pressed="false" style="--c:var(--rojo)"><b id="nPorRevisar">0</b><span>Por revisar</span></button>
+  <button type="button" class="tile" data-filtro="porSubir" aria-pressed="false" style="--c:var(--amarillo)"><b id="nPorSubir">0</b><span>Por subir</span></button>
+  <button type="button" class="tile" data-filtro="hoy" aria-pressed="false" style="--c:var(--foco)"><b id="nHoy">0</b><span>De hoy</span></button>
+  <button type="button" class="tile" data-filtro="diferencia" aria-pressed="false" style="--c:var(--error)"><b id="nDiferencia">0</b><span>Con diferencia</span></button>
 </section>
 
 <section aria-labelledby="tLista">
@@ -145,7 +197,7 @@ td .fila{gap:4px;flex-direction:column;align-items:stretch}
     <thead><tr><th>Fecha</th><th>SKU</th><th>Descripción</th><th class="num">Cantidad</th><th>ASN</th><th>Incidencia</th><th>Inner</th><th>Master</th><th>Estado</th><th>Imagen</th></tr></thead>
     <tbody id="filas"></tbody>
   </table>
-  <p class="leyenda"><span aria-hidden="true"></span>En rojo: lo que hay en sistema no cuadra con lo recibido.</p></div>
+  <div class="estadoLeyenda"><span><i style="background:var(--rojo)"></i>Pendiente</span><span><i style="background:var(--amarillo)"></i>Validado o revisado</span><span><i style="background:var(--verde)"></i>Subido</span><span><i style="background:#fbe3df;border:1px solid var(--error)"></i>Código en sistema que no cuadra</span></div></div>
   <p class="vacio" id="vacio">Cargando registros…</p>
 </section>
 </main>
@@ -268,9 +320,24 @@ $("fRegistro").addEventListener("submit", async ev => {
 });
 
 /* ---------- lista ---------- */
+// Filtros rápidos (los recuadros del resumen)
+const FILTROS = {
+  todos: () => true,
+  porValidar: r => !r.validado,
+  porRevisar: r => !r.revisado,
+  porSubir: r => !r.subido,
+  hoy: r => r.fecha === hoy(),
+  diferencia: r => noCuadra(r, "inner") || noCuadra(r, "master"),
+};
+let filtro = "todos";
+document.querySelectorAll(".tile").forEach(b => b.onclick = () => {
+  filtro = b.dataset.filtro === filtro ? "todos" : b.dataset.filtro; pintar();
+});
+const colorEstado = r => r.subido ? "verde" : r.validado || r.revisado ? "amarillo" : "rojo";
+const miniatura = url => String(url).replace(/sz=w\d+/, "sz=w240");
 function filtrados() {
   const q = $("buscar").value.trim().toLowerCase();
-  return registros.filter(r => !q || [r.fecha, fechaCL(r.fecha), r.sku, r.descripcion, r.asn, r.incidencia, ...CONTEOS.map(c => conteo(r[c[0]]) ?? ""),
+  return registros.filter(FILTROS[filtro]).filter(r => !q || [r.fecha, fechaCL(r.fecha), r.sku, r.descripcion, r.asn, r.incidencia, ...CONTEOS.map(c => conteo(r[c[0]]) ?? ""),
     noCuadra(r, "inner") || noCuadra(r, "master") ? "no cuadra" : "", ...ESTADOS.filter(([k]) => r[k]).map(([, n]) => n)].join(" ").toLowerCase().includes(q))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(b.creado).localeCompare(String(a.creado)));
 }
@@ -278,12 +345,12 @@ function pintar() {
   const lista = filtrados();
   const etiquetas = [...document.querySelectorAll("thead th")].map(th => th.textContent.trim());
   $("filas").replaceChildren(...lista.map(r => {
-    const tr = document.createElement("tr");
+    const tr = document.createElement("tr"); tr.className = "est-" + colorEstado(r);
     const celda = (t, c = "") => { const td = tr.insertCell(); td.textContent = t ?? ""; td.className = c; td.dataset.label = etiquetas[td.cellIndex] || ""; return td; };
     const boton = (t, etiqueta, fn) => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.setAttribute("aria-label", etiqueta); b.onclick = () => fn(b); return b;
     };
-    celda(fechaCL(r.fecha), "junto"); celda(r.sku); celda(r.descripcion, "ancha"); celda(r.cantidad, "num"); celda(r.asn); celda(r.incidencia, "ancha");
+    celda(fechaCL(r.fecha), "junto"); celda(r.sku, "sku"); celda(r.descripcion, "ancha"); celda(r.cantidad, "num"); celda(r.asn); celda(r.incidencia, "ancha");
     for (const tipo of ["inner", "master"]) { // recibido y en sistema juntos, uno sobre otro
       const td = celda("", "dos"), par = document.createElement("div"); td.append(par);
       for (const [sufijo, et, nombre] of [["Recibido", "Rec.", "recibido"], ["Sistema", "Sist.", "en sistema"]]) {
@@ -306,8 +373,10 @@ function pintar() {
     }
     celda("").append(caja);
     const grupo = document.createElement("div"); grupo.className = "fila";
-    if (r.imagenUrl) grupo.append(boton("Ver", `Ver imagen del SKU ${r.sku}`, b => verFoto(r, b)));
-    else { const t = document.createElement("span"); t.className = "nota"; t.textContent = "Sin foto"; grupo.append(t); }
+    if (r.imagenUrl) {
+      const b = boton("", `Ver la foto del SKU ${r.sku}`, b => verFoto(r, b)); b.className = "mini";
+      const img = document.createElement("img"); img.src = miniatura(r.imagenUrl); img.alt = ""; img.loading = "lazy"; b.append(img); grupo.append(b);
+    } else { const t = document.createElement("span"); t.className = "sinfoto"; t.textContent = "Sin foto"; grupo.append(t); }
     const bFoto = boton(r.imagenUrl ? "Cambiar foto" : "Agregar foto", `${r.imagenUrl ? "Cambiar" : "Agregar"} la foto del SKU ${r.sku}`, () => elegirFoto(r));
     bFoto.classList.add("soloEdicion"); grupo.append(bFoto);
     celda("", "junto").append(grupo);
@@ -315,8 +384,10 @@ function pintar() {
   }));
   $("tabla").hidden = !lista.length; $("vacio").hidden = !!lista.length;
   $("vacio").textContent = !cargado ? "Cargando registros…" :
-    registros.length ? "Ningún registro coincide con la búsqueda." : "Aún no hay registros. El primero que guardes aparecerá aquí.";
-  $("tLista").textContent = registros.length ? `Registros guardados (${registros.length})` : "Registros guardados";
+    registros.length ? (filtro !== "todos" ? "Ningún registro en este filtro." : "Ningún registro coincide con la búsqueda.") : "Aún no hay registros. El primero que guardes aparecerá aquí.";
+  $("tLista").textContent = registros.length ? `Registros guardados (${lista.length === registros.length ? registros.length : lista.length + " de " + registros.length})` : "Registros guardados";
+  for (const [k, fn] of Object.entries(FILTROS)) $("n" + k[0].toUpperCase() + k.slice(1)).textContent = registros.filter(fn).length;
+  document.querySelectorAll(".tile").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.filtro === filtro)));
   $("tipos").replaceChildren(...[...new Set(registros.map(r => r.incidencia).filter(Boolean))].sort().map(t => new Option(t, t)));
 }
 async function cambiarEstado(r, k, nombre, cb) {
